@@ -1,3 +1,4 @@
+import {openRound} from '../agents/recurrent/open-replay.mjs'
 import {neuralRound} from '../agents/recurrent/replay.mjs'
 import {round} from '../agents/live.mjs'
 import * as T from 'three'
@@ -29,8 +30,9 @@ function shade(parent,w,d){
 const query=new URLSearchParams(location.search)
 const liveScale=.98
 const trained=query.has('agents')&&!query.has('first')&&!query.has('linear')
+const openPolicy=trained&&query.has('open')&&!query.has('previous')
 function LearnedArena(){
-  const weights=useLoader(T.FileLoader,'actors.bin',loader=>loader.setResponseType('arraybuffer'))
+  const weights=useLoader(T.FileLoader,openPolicy?'open.bin':'actors.bin',loader=>loader.setResponseType('arraybuffer'))
   return <Arena weights={weights}/>
 }
 function Arena({weights}){
@@ -85,7 +87,7 @@ function Arena({weights}){
     }
     const legacy=live&&params.has('first')
     let seed=Number(params.get('agents'))||Math.floor(Math.random()*1000000)
-    const newRound=()=>trained?neuralRound(seed,weights,params.has('open')):round(seed,legacy)
+    const newRound=()=>openPolicy?openRound(seed,weights):trained?neuralRound(seed,weights,params.has('open')):round(seed,legacy)
     let match=live?newRound():null,summary='Live · Hiders preparing'
     if(trained){
       $('#help').textContent='Recurrent PPO · 2 vs 2'
