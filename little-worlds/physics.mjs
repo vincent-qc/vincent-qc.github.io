@@ -216,9 +216,9 @@ export function physics(world){
         joint.pointA=Vector.rotate(joint.pointA,angle-joint.gripAngle)
         joint.gripAngle=angle
       }
-      if(a.held&&cmd.turn){
+      if(a.held&&(cmd.turn||cmd.angular!==undefined)){
         const prop=bodies.get(a.held)
-        const goal=-Math.sign(cmd.turn)*1.7/60
+        const goal=-(cmd.angular??Math.sign(cmd.turn))*1.7/60
         Body.setAngularVelocity(prop,Body.getAngularVelocity(prop)*.91+goal*.09)
       }
       // Allow entry at the low edge, or from an equal-height surface.
@@ -269,5 +269,9 @@ export function physics(world){
     remaining+=dt
     while(remaining>=tick-1e-10){advance(inputs);remaining-=tick}
   }
-  return {action,step,release,nearest,legal,freeze}
+  function motion(p){
+    const b=bodies.get(p),v=Body.getVelocity(b)
+    return {x:v.x*60/scale,z:v.y*60/scale,turn:-Body.getAngularVelocity(b)*60}
+  }
+  return {action,step,release,nearest,legal,freeze,motion}
 }

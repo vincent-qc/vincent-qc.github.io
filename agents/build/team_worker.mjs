@@ -1,3 +1,5 @@
+import {loadMotor} from './motor.mjs'
+import {rng} from '../game.mjs'
 import {relativeDim,maxGap} from './relative.mjs'
 import {lockDim,decisionEnd} from './construction.mjs'
 import {createInterface} from 'node:readline'
@@ -8,15 +10,25 @@ import {priority,teamView} from './team.mjs'
 const seek=pursuit(JSON.parse(readFileSync(new URL('./fountain.json',import.meta.url))))
 const relative=process.argv.includes('--relative')
 const teamDim=relative?relativeDim:lockDim,wait=relative?63:42
-let games,level=5,stop=decisionEnd
+let games,controller,samples,level=5,stop=decisionEnd
 const stride=7*teamDim+1
 for await(const line of createInterface({input:process.stdin})){
-  const {reset,first,second,lesson,horizon}=JSON.parse(line)
+  const {reset,first,second,lesson,horizon,motor,std}=JSON.parse(line)
   if(reset){
     level=lesson??5
     stop=horizon??decisionEnd
-    games=reset.map(seed=>match(seed,11,relative?'relative':true,level))
+    controller=loadMotor(motor)
+    games=reset.map((seed,index)=>{
+      const random=rng(seed^543122)
+      const sample=x=>{
+        const y=Array.from(controller(x),m=>m+std*Math.sqrt(-2*Math.log(1-random()))*Math.cos(2*Math.PI*random()))
+        samples.push([index,x,y])
+        return y
+      }
+      return match(seed,11,relative?'relative':true,level,controller?sample:null)
+    })
   }
+  samples=[]
   const data=new Float32Array(games.length*stride)
   games.forEach((g,i)=>{
     const k=i*stride
@@ -51,4 +63,5 @@ for await(const line of createInterface({input:process.stdin})){
     for(let j=g.w.pieces.length;j<7;j++)data[k+1+j*teamDim+10]=2
   })
   process.stdout.write(Buffer.from(data.buffer))
+  if(controller&&second)console.log(JSON.stringify(samples))
 }

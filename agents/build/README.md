@@ -6,6 +6,24 @@
 
 During the fifteen-second setup the blue dragons choose seven two-second jobs, then spend one second taking cover. The orange dragon has thirty seconds to spot both hiders. A single clear sighting within 8.5 units counts. A found dragon lies down and becomes a static solid body. The remaining dragon can still seek cover. Finding both ends the round early. The viewer plays both phases in real time.
 
+### Continuous hedge control
+
+[Watch a four-lock build](http://127.0.0.1:5188/?build=3800149&layout=quad). The planner chooses hedge jobs every two seconds. Approach, attachment, release and cover use the existing controllers. While carrying a hedge, both planners use the same learned motor policy. It updates every 250 ms from pickup. Two 64-unit tanh layers map 24 inputs to horizontal movement and angular velocity commands. Inputs describe the target displacement and angle, hedge velocity, orientation, grip offset and nearby obstacles at both ends. Physics runs at 120 Hz and splits a 100 ms world tick into two halves when a correction is due midway through it.
+
+Run from this directory with the existing Node and Python dependencies.
+
+```sh
+python motor_train.py
+python joint.py
+python joint_select.py
+node quad_eval.mjs garden fountain 3800000 192 plan
+node quad_eval.mjs drive fountain 3800000 192 plan
+```
+
+The controller first imitates 27,648 damped steering commands and runs Gaussian PPO on straight joins, corners, two-sided gaps and randomized obstacles. The lowest aggregate validation error came from the imitation checkpoint. Joint PPO then updates the relative planner and motor network over 4,608 rounds. The alternate six-action planner and seeker remain fixed. Among four joint snapshots, validation on 64 layouts selected update 24.
+
+On 192 test layouts, mean connected endpoints increased from 0.266 to 0.385. The mean largest uncovered span grew from 3.53 to 3.71 units. Blocked ground routes fell from 69 to 64 rounds and hider wins from 30 to 28. The earlier garden.json remains available for comparisons.
+
 ### Relative placement
 
 The hiders choose one of nine commands per hedge, or wait. In addition to the six earlier commands they can extend an existing wall, form a right angle or aim between two anchors. The controller ranks candidate poses using the positions and angles of stone walls and locked hedges. It slows down near the chosen pose. A carry can still fall short or collide with another object. Lock and release preserve the actual pose.
@@ -56,7 +74,7 @@ The hiders receive partial credit for reducing gaps within 1.25 units of locked 
 
 The coordinated policy chooses a hedge and one of six actions, or waits. Four carry actions aim at the front, inner, back and outer sides of the garden. The other actions lock or unlock an individual hedge. Carries release on arrival or timeout. Neither release nor lock snaps a hedge into place. Locking freezes the current pose. A teammate can unlock it within reach. Approach, grip within the middle 64% of the hedge, steering and taking cover still use controllers.
 
-The demo loads garden.json under the runtime name team.json. The source team.json retains the earlier ten-second policy for comparisons. Append `&solo` to run the earlier independent hiders.
+The demo loads drive.json under the runtime name team.json. The source team.json retains the earlier ten-second policy for comparisons. Append `&solo` to run the earlier independent hiders.
 
 Every two seconds the first hider proposes a job. The other observes its hedge, destination and orientation before choosing from the remaining pieces. Both then move together. Priority alternates. Eight wall flags describe the fixed geometry and another flag identifies the fountain.
 
@@ -106,7 +124,7 @@ Every two seconds each hider can wait or select a hedge. For each hedge it can c
 
 A feedback controller approaches, grabs, translates and turns the piece with the existing physics commands. It chooses the shorter rotation modulo 180 degrees. Long carries can span two decision periods. During the second period the carrier finishes its current job and ignores fresh requests. The controller locks at the target or timeout if in reach. These are high-level actions. The choice of center, motor skills, locking, evasion and seeker behavior are programmed. This experiment does not establish that primitive movement or a general fort-building strategy emerged independently.
 
-The hiders have ten seconds to build. For thirty seconds a scripted seeker follows a shortest ground route through unlocked pieces and patrols when cut off. Found hiders stay in place. The search runs at triple speed in the viewer. Visibility and reachability differ because a sightline can pass through a gap smaller than a dragon.
+The hiders have ten seconds to build. For thirty seconds a scripted seeker follows a shortest ground route through unlocked pieces and patrols when cut off. Found hiders stay in place. The search plays in real time. Visibility and reachability differ because a sightline can pass through a gap smaller than a dragon.
 
 ## Fixed sandstone walls
 

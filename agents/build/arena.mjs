@@ -182,7 +182,7 @@ export function flood(w,cell=.5,lockedOnly=true){
 }
 
 export const dim=16,options=6
-export function match(seed,stage=6,learnLocks=false,level=5){
+export function match(seed,stage=6,learnLocks=false,level=5,controller=null){
   const prep=learnLocks?setup:100,end=prep+300
   const {w,center}=layout(seed,stage)
   const relative=learnLocks==='relative'
@@ -200,7 +200,7 @@ export function match(seed,stage=6,learnLocks=false,level=5){
     }
   }
   const engine=physics(w),[left,right,seeker]=w.actors
-  const tools=learnLocks?construction(w,center,engine,relative):null
+  const tools=learnLocks?construction(w,center,engine,relative,controller):null
   const blue=[left,right],task=[null,null]
   const state={w,tools,prep,end,unlocks:0,found:0,dir:0,t:0,hidden:0,closed:false,locks:0,moved:0}
   // Sample plausible viewing positions reachable from outside. Only locked
@@ -298,7 +298,7 @@ export function match(seed,stage=6,learnLocks=false,level=5){
     if(tools){
       if(!job&&level<5)return motor(a,{x:center.x+(i ? .93:-.93),z:center.z+(i ? .74:-.74)},4.2)
       if(!job)return state.t>=decisionEnd?hide(a):motor(a,{x:center.x+(i?1.26:-1.26),z:center.z},4.2)
-      const result=tools.move(a,job,motor,state.t%period===period-1)
+      const result=tools.move(a,job,motor,state.t%period===period-1,state.t*2)
       if(typeof result!=='string')return result
       if(result==='Locked')state.locks++
       if(result==='Unlocked')state.unlocks++
@@ -346,7 +346,12 @@ export function match(seed,stage=6,learnLocks=false,level=5){
       if(stage===11)for(const a of blue)if(!a.found)inputs[a.id]=hide(a)
       inputs[2]=hunt.move(state.t,()=>flood(w))
     }
-    if(state.found<2)engine.step(.1,inputs)
+    const half=state.t*2+1
+    if(controller&&state.t<prep&&task.some(job=>job?.next===half)){
+      engine.step(.05,inputs)
+      for(let i=0;i<2;i++)if(task[i]?.next===half)inputs[i]=tools.drive(blue[i],task[i],half)
+      engine.step(.05,inputs)
+    }else if(state.found<2)engine.step(.1,inputs)
     if(relative)tools.refresh()
     state.t++
     if(state.t===prep)state.closed=flood(w).closed

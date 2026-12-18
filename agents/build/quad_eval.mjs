@@ -8,7 +8,7 @@ const load=name=>JSON.parse(readFileSync(new URL(name+'.json',import.meta.url)))
 const build=policy(load(builder)),seek=pursuit(load(hunter))
 const stats=[]
 for(let i=0;i<+n;i++){
-  const seed=+base+i,g=match(seed,11,build.learnLocks)
+  const seed=+base+i,g=match(seed,11,build.learnLocks,5,build.motor)
   const start=performance.now()
   const plan=mode==='plan'?planQuad(seed,build):null
   const latency=performance.now()-start

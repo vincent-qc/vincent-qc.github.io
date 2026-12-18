@@ -1,3 +1,4 @@
+import {loadMotor} from './motor.mjs'
 import {relativeDim,maxGap} from './relative.mjs'
 import {lockDim} from './construction.mjs'
 import {teamDim,priority,teamActions} from './team.mjs'
@@ -37,6 +38,7 @@ export function policy(weights){
     }
     return Math.floor(id/count)*Math.max(count,options)+id%count
   }
+  act.motor=loadMotor(weights.motor)
   act.learnLocks=dim===relativeDim?'relative':dim===lockDim
   act.team=dim===teamDim||!!act.learnLocks
   if(weights.alternate)act.alternate=policy(weights.alternate)
@@ -64,7 +66,7 @@ export function planQuad(seed,act){
   for(const actor of actors){
     const random=rng(seed^739603)
     for(let i=0;i<4;i++){
-      const g=match(seed,11,actor.learnLocks),candidate=[]
+      const g=match(seed,11,actor.learnLocks,5,act.motor),candidate=[]
       while(g.t<g.prep){
         const actions=actor.team?teamActions(g,actor,i?random:null):[0,1].map(id=>actor(g.observe(id),i?random:null))
         // The older policy uses six commands per hedge, the new one nine.
@@ -82,7 +84,7 @@ export function planQuad(seed,act){
 }
 
 export function builderRound(seed,weights,stage){
-  const act=policy(weights),sim=match(seed,stage,act.learnLocks)
+  const act=policy(weights),sim=match(seed,stage,act.learnLocks,5,act.motor)
   const {prep,end}=sim
   const plan=stage===11?planQuad(seed,act):null
   const pursue=pursuit(weights)
