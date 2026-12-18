@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Little Worlds · Arena study</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#292f2b;background:white;font:17px Georgia,serif}
+main{width:97%;margin:auto;height:100svh;display:flex;flex-direction:column;padding:2vh 0}
+header,footer{margin:0 2%}
+header,footer,button{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{margin:0;font-size:clamp(32px,4.3vw,52px);letter-spacing:-.055em;font-weight:400}
+i{color:#508477}
+button{font:inherit;border:1px solid #d8dfda;background:white;color:inherit;border-radius:40px;padding:10px 19px;cursor:pointer}
+button:hover{background:#f2f7f4}
+#scene{flex:1;min-height:0;touch-action:none}
+footer{border-top:1px solid #e0e4df;padding:11px 0;color:#656e68;font-size:15px}
+#label{font-style:italic;color:#344d43}
+@media(max-width:620px){footer{flex-direction:column}button{padding:8px 14px;font-size:15px}}
+a{color:#406e62;text-underline-offset:4px}
+nav{display:flex;gap:10px;align-items:center}
+#round{font-style:italic;margin-right:10px;font-variant-numeric:tabular-nums}
+@media(max-width:620px){header{flex-wrap:wrap}nav{gap:6px}#round{font-size:14px}}
+#places{display:flex;gap:22px;margin-top:14px}
+#places a{color:#737970;text-decoration:none;padding-bottom:4px}
+#places [aria-current],#places a:hover{color:#315f51;border-bottom:1px solid}
+@media(max-width:700px){header{flex-wrap:wrap}#places{order:3;width:100%;justify-content:center;margin-top:5px}}
+</style>
+<main>
+<header><h1>Little <i>Worlds</i></h1>
+<div id="places"><a data-place="cmu">CMU</a><a data-place="sf">San Francisco</a></div>
+<nav><span id="round">Hide · 5</span><button id="pause">Pause</button><button id="shuffle"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h2c5 0 6 10 11 10h3m-3-3 3 3-3 3M2 15h2q2 0 4-3m4-5q1-2 3-2h3m-3-3 3 3-3 3"/></svg>Shuffle</button></nav></header>
+<div id="scene" aria-label="A miniature arena with four little dragons, two landmarks and seven draggable objects"></div>
+<footer><span id="label">Blue hiders · Orange seekers</span><span id="help">Drag a keepsake to move it · Drag the ground to rotate</span><nav><a id="ramp" href="?ramp">Ramp close-up</a><a id="mode" href="?free">Free play</a></nav></footer>
+</main>
+<script src="app.js"></script>
+</html>

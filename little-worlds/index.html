@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Little Worlds · The fort</title>
+<script>if(/(?:^|[?&])(place|ramp|free)(?:[=&]|$)/.test(location.search))location.replace('gallery.html'+location.search)</script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#253631;background:#fff;font:16px Georgia,serif}
+main{height:100svh;display:flex;flex-direction:column;padding:2vh 3vw}
+header,footer,nav,aside{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{margin:0;font-size:clamp(29px,4vw,46px);letter-spacing:-.052em;font-weight:400}
+i{color:#488068}
+button{font:inherit;color:inherit;border:1px solid #d5ded8;background:#fff;padding:8px 17px;border-radius:26px;cursor:pointer}
+button:hover{background:#eef4ea}
+#scene{flex:1;min-height:0;touch-action:none;cursor:grab}
+#scene:active{cursor:grabbing}
+footer{border-top:1px solid #dce4da;padding:12px 0 0;color:#637367;font-size:15px}
+#status{font-size:19px;font-style:italic;text-align:center}
+#legend{display:flex;gap:16px}
+b{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:#549dc6}
+b.orange{background:#e47754}
+a{color:#426856;text-underline-offset:4px}
+aside{justify-content:center;flex-wrap:wrap;gap:6px;padding:6px}
+[hidden]{display:none}
+aside button{padding:6px 12px;touch-action:none}
+@media(max-width:800px){header,footer{flex-wrap:wrap;justify-content:center}#status{width:100%;order:3;font-size:16px}nav{gap:5px}button{font-size:14px;padding:7px 11px}footer{font-size:13px;text-align:center}}
+</style>
+<main>
+<header><h1>Little <i>Worlds</i></h1><div id="status">Building the fort</div>
+<nav><button id="pause">Pause</button><button id="reset">Replay</button><button id="mode">Take control</button></nav></header>
+<div id="scene" aria-label="Floating campus island with four dragons, movable hedge walls and wooden stairs"></div>
+<aside hidden><button data-key="Tab">Switch dragon</button><button data-key="ArrowLeft">←</button><button data-key="ArrowUp">↑</button><button data-key="ArrowDown">↓</button><button data-key="ArrowRight">→</button><button data-key="e">Grab / drop</button><button data-key="l">Lock / unlock</button><button data-key="r">Turn</button></aside>
+<footer><div id="legend"><span><b></b>Hiders</span><span><b class="orange"></b>Seekers</span></div>
+<span id="help">Drag to rotate · Scroll to zoom</span><a href="gallery.html">Earlier arenas</a></footer>
+</main>
+<script src="fort.js"></script>
+</html>
