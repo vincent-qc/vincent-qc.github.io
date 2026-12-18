@@ -38,7 +38,7 @@ function drop(a){
 function valid(world,p,a){
   return Math.abs(p.x)+p.w/2<=limit && Math.abs(p.z)+p.d/2<=limit &&
     !north.some(b=>overlap(p,b))&&!world.pieces.some(b=>p!==b&&overlap(p,b))&&
-    !world.actors.some(b=>b!==a&&gap(p,b.x,b.z)<radius)
+    !world.actors.some(b=>b!==a&&gap(p,b.x,b.z)<(world.clearance??radius))
 }
 export function act(world,a,key,p=nearby(world,a)){
   if(key==='grab'&&a.held){drop(a);return 'Released'}
@@ -71,19 +71,19 @@ function floor(world,x,z){
   return h
 }
 export function move(world,a,dx,dz,dt){
-  const x0=a.x,z0=a.z
+  const x0=a.x,z0=a.z,margin=world.clearance??radius
   const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.08))
   for(let i=0;i<n;i++)for(const axis of ['x','z']){
     const delta=(axis==='x'?dx:dz)/n
     if(!delta)continue
     const x=a.x+(axis==='x'?delta:0),z=a.z+(axis==='z'?delta:0)
-    if(Math.max(Math.abs(x),Math.abs(z))+radius>limit||north.some(p=>gap(p,x,z)<radius))continue
+    if(Math.max(Math.abs(x),Math.abs(z))+margin>limit||north.some(p=>gap(p,x,z)<margin))continue
     if(world.actors.some(b=>b!==a&&Math.hypot(x-b.x,z-b.z)<radius*2&&Math.abs(a.y-b.y)<1))continue
     const h=floor(world,x,z)
     if(h>a.y+height/steps+.001)continue
     // A falling dragon can still overlap the lip it stepped off. Permit
     // separation from that face, but never allow it to walk back through.
-    if(world.pieces.some(p=>p!==a.held&&gap(p,x,z)<radius&&
+    if(world.pieces.some(p=>p!==a.held&&gap(p,x,z)<(p.stair?radius:margin)&&
       gap(p,x,z)<=gap(p,a.x,a.z)&&level(p,x,z)>Math.max(h,a.y)+height/steps+.001))continue
     if(a.held){
       const p=a.held,old=p[axis]

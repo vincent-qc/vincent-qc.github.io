@@ -64,8 +64,9 @@ function Arena(){
     abyss.position.y=-14.2
     const params=new URLSearchParams(location.search)
     const live=params.has('agents')
+    const legacy=live&&params.has('first')
     let seed=Number(params.get('agents'))||Math.floor(Math.random()*1000000)
-    let match=live?round(seed):null,summary='Live · Hiders preparing'
+    let match=live?round(seed,legacy):null,summary='Live · Hiders preparing'
     if(live){
       $('#agents').href='./'
       $('#agents').textContent='Fort demo'
@@ -74,13 +75,14 @@ function Arena(){
     let world=match?.view??create(),time=0,manual=false,selected=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches
     const objects=furniture(g,world.pieces)
     const dragons=world.actors.map(a=>dragon(g,a.id,shade,asset))
+    if(live&&!legacy)for(const d of dragons)d.root.scale.setScalar(.86)
     const cursor=new T.Mesh(new T.RingGeometry(.78,.88,48),new T.MeshBasicMaterial({color:'#fff6b5',side:T.DoubleSide}))
     cursor.rotation.x=-Math.PI/2
     g.add(cursor)
     const pressed=new Set()
     let message='',until=0
     function reset(){
-      if(live)match=round(seed)
+      if(live)match=round(seed,legacy)
       world=match?.view??create();time=0;until=0;pressed.clear()
       dragons.forEach((d,i)=>{d.resetPose();d.root.rotation.y=world.actors[i].heading})
       gl.shadowMap.needsUpdate=true

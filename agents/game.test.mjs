@@ -31,3 +31,26 @@ test('fixed props stay put, seekers wait and simulations repeat',()=>{
   }
   assert.deepEqual(play(83,params,params),play(83,params,params))
 })
+
+import {round} from './live.mjs'
+import {spacing} from './tactics.mjs'
+test('match result and final positions are independent of render speed',()=>{
+  const watch=fps=>{
+    const game=round(721)
+    for(let i=0;i<12*fps;i++)game.sample(i/fps)
+    return [game.sample(12),game.view]
+  }
+  assert.deepEqual(watch(20),watch(120))
+})
+test('dragons keep clearance throughout interpolated movement',()=>{
+  for(let seed=50;seed<70;seed++){
+    const game=round(seed)
+    for(let frame=0;frame<=720;frame++){
+      game.sample(frame/60)
+      for(const a of game.view.actors)for(const b of game.view.actors){
+        if(a.id>=b.id)continue
+        assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>=spacing-1e-8)
+      }
+    }
+  }
+})

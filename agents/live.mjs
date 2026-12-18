@@ -1,9 +1,11 @@
-import policy from './policy.json' with {type:'json'}
+import first from './first.json' with {type:'json'}
+import trained from './policy.json' with {type:'json'}
 import {layout,dt,prep,step,ticks} from './game.mjs'
 
 // Render one simulation tick behind so physics stays identical at any frame rate.
-export function round(seed){
-  const sim=layout(seed), view=layout(seed)
+export function round(seed,legacy=false){
+  const policy=legacy?first:trained
+  const sim=layout(seed,legacy), view=layout(seed,legacy)
   const source=[...sim.actors,...sim.pieces], target=[...view.actors,...view.pieces]
   const prev=source.map(o=>({...o}))
   function sample(time){
@@ -24,7 +26,11 @@ export function round(seed){
       }
     })
     if(time<prep*dt)return 'Live · Hiders preparing'
-    if(time>=ticks*dt)return 'Round over · '+Math.round(100*sim.hidden/(2*(ticks-prep)))+'% hidden'
+    if(time>=ticks*dt){
+      const fraction=sim.hidden/(2*(ticks-prep))
+      const result=fraction>.5?'Hiders win':fraction<.5?'Seekers win':'Draw'
+      return result+' · '+Math.round(fraction*100)+'% hidden'
+    }
     return 'Live · '+(2-sim.visible)+' of 2 hidden'
   }
   return {view,sample,duration:ticks*dt+2}
