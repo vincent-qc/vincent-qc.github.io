@@ -101,3 +101,20 @@ test('long range seekers see through open space only up to 10.5',async()=>{
   w.actors[0].z=5.51
   assert.equal(check(),false)
 })
+
+test('full hiding credit requires both hiders in their starting quadrant',async()=>{
+  const {hiddenAtHome}=await import('./direct_world.mjs')
+  for(const sign of [-1,1]){
+    const center={x:sign*5,z:-5},w={actors:[{...center},{...center}]}
+    assert.equal(hiddenAtHome(w,center,false),true)
+    assert.equal(hiddenAtHome(w,center,true),false)
+    w.actors[0].x*=-1
+    assert.equal(hiddenAtHome(w,center,false),false)
+    w.actors[0].x=center.x
+    w.actors[1].z=0
+    assert.equal(hiddenAtHome(w,center,false),false)
+  }
+  const g=game(8012000,false,true,true,true)
+  g.run([[0,0,0,0],[0,0,0,0]],null,true)
+  assert.equal(g.sim.homeHidden,0)
+})

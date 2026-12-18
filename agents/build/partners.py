@@ -50,7 +50,7 @@ def migrate(model,optimizer):
         if val.ndim==2:optimizer.state[param][key]=widen(val,param.size(1))
 
 @torch.no_grad()
-def play(pool,seed,h,s,old=None,pressure=False,trios=False):
+def play(pool,seed,h,s,old=None,pressure=False,trios=False,territory=False):
     prep=50 if pressure else 30
     draw=torch.randperm(N)
     duo=draw<(72 if trios else 60)
@@ -59,11 +59,11 @@ def play(pool,seed,h,s,old=None,pressure=False,trios=False):
     present=torch.stack([torch.ones_like(duo),duo,trio][:count],1)
     active=present.clone()
     if old is not None:active[~duo]=False
-    data=pool.run(reset=list(range(seed,seed+N)),duos=duo.tolist(),pressure=pressure,trios=trio.tolist() if trios else None)
+    data=pool.run(reset=list(range(seed,seed+N)),duos=duo.tolist(),pressure=pressure,trios=trio.tolist() if trios else None,home=territory)
     hs=ss=os=None
     bh,sh=[],[]
     seen=torch.zeros(N)
-    grabs=0
+    grabs=home=0
     for tick in range(prep+60):
         raw=data[:,20:318].reshape(N,2,149)
         extra=torch.cat((data[:,318:320],duo[:,None]),1)[:,None,:].expand(-1,2,3)
@@ -93,14 +93,23 @@ def play(pool,seed,h,s,old=None,pressure=False,trios=False):
         if tick>=prep:
             hits+=data[:,0]
             seen+=data[:,0]
-            r=r+.1*(1-.4*data[:,0])
+            if territory:
+                # Five ticks per decision. Preserve the original 0.1 reward scale.
+                home+=float(data[:,358].mean())
+                r=r+.02*territory_points(data[:,0],data[:,358])
+            else:r=r+.1*(1-.4*data[:,0])
             if tick%2:
                 reward=hits/5-1+.025*data[:,336]
                 sh.append((*row,reward.repeat_interleave(count),active.flatten().float()))
         grabs+=float(data[:,1].mean())
         bh.append((x[0],a[0],p[0],v[0],r.repeat_interleave(2)))
     result=(bh,sh,float(seen[duo&~trio].mean()/300),float(seen[~duo].mean()/300),grabs,closed)
-    return (*result,float(seen[trio].mean()/300)) if trios else result
+    if trios:result+= (float(seen[trio].mean()/300),)
+    if territory:result+= (home/300,)
+    return result
+
+def territory_points(seen,home):
+    return home+.1*(5-seen-home)-seen
 
 def train(pool,args):
     out=ROOT/'league-runs'/args.name
@@ -114,7 +123,9 @@ def train(pool,args):
         assert args.pressure and resume
         for key,cols in [('h',6),('s',52)]:
             d[key]['extra.weight']=widen(d[key]['extra.weight'],cols)
-    pool.stride=358 if args.trios else 339 if args.pressure else 337
+    args.territory=args.territory or d.get('territory',False)
+    if args.territory:assert args.trios
+    pool.stride=359 if args.territory else 358 if args.trios else 339 if args.pressure else 337
     h,s=Hiders(args.trios),Partners(args.trios)
     rivals=d['rivals']
     h.load_state_dict(d['h'],strict=resume)
@@ -134,27 +145,28 @@ def train(pool,args):
     random.setstate(d['random'])
     start=d['batch']
     stop=start+args.test if args.test else (600000 if args.trios else 500000)//N
-    print('pressure',args.pressure,'start',start*N,'target',stop*N,'leader',rivals[0][1],'trio 48 duo 24 solo 8' if args.trios else 'duo 60 solo 20',flush=True)
+    print('territory',args.territory,'pressure',args.pressure,'start',start*N,'target',stop*N,'leader',rivals[0][1],'trio 48 duo 24 solo 8' if args.trios else 'duo 60 solo 20',flush=True)
     now=time.time()
     for i in range(start,stop):
         if i%2:old.load_state_dict(random.choice(rivals[:3])[2])
-        bh,sh,duo,solo,grabs,closed,*three=play(pool,8000000+i*N,h,s,old if i%2 else None,args.pressure,args.trios)
+        bh,sh,duo,solo,grabs,closed,*three=play(pool,8000000+i*N,h,s,old if i%2 else None,args.pressure,args.trios,args.territory)
         improve(h,ho,bh)
         update(s,so,sh,epochs=3)
         n=i+1
-        print('episodes',n*N,'duo_seen',round(duo,4),'solo_seen',round(solo,4),'grabs',round(grabs,2),'closed',round(closed,4),*(['trio_seen',round(three[0],4)] if three else []),'seconds',round(time.time()-now,1),flush=True)
+        print('episodes',n*N,'duo_seen',round(duo,4),'solo_seen',round(solo,4),'grabs',round(grabs,2),'closed',round(closed,4),*(['trio_seen',round(three[0],4)] if three else []),*(['home_hidden',round(three[1],4)] if args.territory else []),'seconds',round(time.time()-now,1),flush=True)
         if i==start or n%10==0 or n==stop:
-            state=dict(trios=args.trios,pressure=args.pressure,batch=n,h=h.state_dict(),s=s.state_dict(),ho=ho.state_dict(),so=so.state_dict(),
+            state=dict(territory=args.territory,trios=args.trios,pressure=args.pressure,batch=n,h=h.state_dict(),s=s.state_dict(),ho=ho.state_dict(),so=so.state_dict(),
                        rivals=rivals,rng=torch.get_rng_state(),random=random.getstate())
             tmp=out/'pending.pt'
             torch.save(state,tmp)
             tmp.replace(path)
             if n%250==0 or n==stop:
-                torch.save(dict(trios=args.trios,pressure=args.pressure,h=state['h'],s=state['s']),out/f'pair-{n*N}.pt')
+                torch.save(dict(territory=args.territory,trios=args.trios,pressure=args.pressure,h=state['h'],s=state['s']),out/f'pair-{n*N}.pt')
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--name',default='partners')
+    parser.add_argument('--territory',action='store_true')
     parser.add_argument('--trios',action='store_true')
     parser.add_argument('--pressure',action='store_true')
     parser.add_argument('--test',type=int,default=0)

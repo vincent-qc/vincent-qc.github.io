@@ -271,3 +271,7 @@ This environment gives 25 seconds for preparation and retains the 30-second sear
 At 488000 episodes the mixed trainer resumed with `python partners.py --trios` toward 600000 total. Each shuffled 80-map batch includes 48 trios, 24 duos and 8 solo seekers. All three configurations use a 10.5-unit seeker range and a 6-unit hider range. The 120-degree seeker cone, all-around hider sight, wall occlusion, longer preparation and faster pursuit remain in effect.
 
 Seeker observations include both peers in index order, masking missing peers. Each active seeker has independent recurrent state. Team sight counts once per tick and the coverage bonus averages across active pairs. New input columns and their Adam moments start at zero. The previous mixed checkpoint is preserved locally as `league-runs/partners/before-trios.pt`. The latest checkpoint remembers the trio setting on resume.
+
+### Territory scoring
+
+At 531200 episodes the mixed-team trainer resumed with `python partners.py --territory`. The previous state is backed up locally as `league-runs/partners/before-territory.pt`. Checkpoints retain the setting. Each 100 ms search tick scores +1 if both hiders are unseen and inside their starting quadrant, +0.1 if both are unseen but either is outside, and −1 if either is spotted. The center lines count as outside. The five-tick average retains the existing 0.1 scale per decision. Setup, endpoint rewards and seeker rewards are unchanged. The log reports the fraction of search ticks earning full credit as `home_hidden`, separately from ground-route closure.

@@ -30,6 +30,11 @@ export function teamSight(hunts){
   return visible
 }
 
+export function hiddenAtHome(w,center,seen){
+  if(seen)return false
+  return w.actors.slice(0,2).every(a=>a.x*center.x>0&&a.z*center.z>0)
+}
+
 export function game(seed,benchmark,duo=false,pressure=false,trio=false,asymmetric=trio){
   const sees=(a,b)=>visible(w,a,b,asymmetric?6:8.5)
   const prep=pressure?250:150,end=prep+300
@@ -126,12 +131,14 @@ export function game(seed,benchmark,duo=false,pressure=false,trio=false,asymmetr
     sim.visible=t>=prep&&teamSight(hunts)
     t++
   }}
-  function run(actions,mode){
+  function run(actions,mode,territory=false){
+    sim.homeHidden=0
     let seen=0
     const before=joins(),grabs=control(actions,mode)
     for(let j=0;j<(benchmark?10:5);j++){
       sim.step()
       seen+=+sim.visible
+      if(territory&&t>prep&&hiddenAtHome(w,center,sim.visible))sim.homeHidden++
     }
     return [seen,grabs,joins()-before,+(t===prep&&maps.every(map=>flood(map,.2).closed)),...hunt.observe(),
       ...(!benchmark&&t<end?[...observe(0),...observe(1)]:duo?Array(298).fill(0):[]),...channel(),...masks(),...thirdChannel()]
