@@ -57,7 +57,20 @@ export function search(w,engine,motor,steer){
     if(ttl>0&&!--ttl)memory=null
     const points=[{x:0,z:-5},{x:-7,z:-5},{x:7,z:-5},{x:7,z:5},{x:-7,z:5}]
     const cover=w.pieces.filter(p=>p.lock)
-    const focus=memory??(cover.length?cover[Math.floor(visit/2)%cover.length]:points[visit%points.length])
+    // Inspect an exposed tip from the side without querying hider positions.
+    let opening=null
+    if(mode===6){
+      const solids=[...cover,...w.stones]
+      let best=-Infinity
+      for(const p of cover)for(const sign of [-1,1]){
+        const d=sign*p.width/2
+        const tip={x:p.x+d*Math.cos(p.yaw),z:p.z-d*Math.sin(p.yaw)}
+        const gap=Math.min(3,...solids.filter(q=>q!==p).map(q=>local(q,tip).gap))
+        const score=Math.min(1,gap)-.08*distance(a,tip)
+        if(score>best){best=score;opening=tip}
+      }
+    }
+    const focus=opening??memory??(cover.length?cover[Math.floor(visit/2)%cover.length]:points[visit%points.length])
     if(cross&&cross.ticks-->0){
       if(cross.foot&&distance(a,cross.foot)<.36)cross.foot=null
       return motor(a,cross.foot??cross.end,4.6)
@@ -85,7 +98,7 @@ export function search(w,engine,motor,steer){
     look=heading+Math.max(-.28,Math.min(.28,Math.atan2(Math.sin(aim-heading),Math.cos(aim-heading))))
     return cmd
   }
-  function detect(){
+  function detect(continuous=false){
     if(look!==null){a.heading=look;look=null}
     heading=a.heading
     const hits=w.actors.slice(0,2).filter(b=>!b.found&&seen(b)).sort((b,c)=>distance(a,b)-distance(a,c))
@@ -93,6 +106,7 @@ export function search(w,engine,motor,steer){
     const b=hits[0]
     memory={x:b.x,z:b.z}
     ttl=40
+    if(continuous)return true
     engine.freeze(b)
     choose(0)
     goal=cross=null

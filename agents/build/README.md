@@ -239,3 +239,11 @@ python train.py --extend
 python mixed_eval.py
 node motion.mjs 64
 ```
+
+### Recurrent visibility experiment
+
+Run `python league.py` from this directory. The default 1,042 batches of 96 episodes train two recurrent policies from duel.json. Half the batches use both current policies. The remainder alternate which team faces a frozen rival. The pool retains the initial pair and eight rolling snapshots.
+
+During training a sighting lasts one physics tick and never freezes a hider. Each 100 ms tick gives the seeker +1 if either hider is visible and −1 otherwise. The seeker selects a mode each second, including inspecting hedge tips. The construction policy receives the opposite mean score plus a small endpoint proximity bonus. The chase still uses the existing hider shelter controller. The closed metric is diagnostic only.
+
+The default run resumes from league-runs/visibility/latest.pt, including optimizers, random states and rival pool. Use a fresh --name for a separate experiment. Pair checkpoints need evaluation and recurrent browser inference before deployment. The viewer continues to use duel.json.

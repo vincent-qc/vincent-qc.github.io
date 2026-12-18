@@ -182,7 +182,7 @@ export function flood(w,cell=.5,lockedOnly=true){
 }
 
 export const dim=16,options=6
-export function match(seed,stage=6,learnLocks=false,level=5,controller=null){
+export function match(seed,stage=6,learnLocks=false,level=5,controller=null,continuous=false){
   const prep=learnLocks?setup:100,end=prep+300
   const {w,center}=layout(seed,stage)
   const vision=learnLocks==='vision',relative=vision||learnLocks==='relative'
@@ -248,6 +248,7 @@ export function match(seed,stage=6,learnLocks=false,level=5,controller=null){
     return links
   }
   const potential=()=>{
+    if(continuous)return .025*joins(true)
     const f=flood(w)
     const angular=vision?(tools.view(0).exposed+tools.view(1).exposed)/2:0
     return (controller?.precision ? .75*topology()+.55*joins(true)+(f.closed?3:0):0)-2.5*angular+(relative ? -.19*maxGap(w,center) : 0)+(f.closed?(tools?3:1):0)-2*exposure(f)+.38*joins()+(tools ? .36*joins(true) : 0)+f.length.reduce((s,d)=>s+Math.min(d,24)/96,0)
@@ -370,7 +371,8 @@ export function match(seed,stage=6,learnLocks=false,level=5,controller=null){
     state.t++
     if(state.t===prep)state.closed=flood(w).closed
     if(state.t>prep){
-      if(state.found<2&&hunt.detect())state.found++
+      if(continuous)state.visible=+hunt.detect(true)
+      else if(state.found<2&&hunt.detect())state.found++
       state.hidden+=(2-state.found)/2
     }
   }

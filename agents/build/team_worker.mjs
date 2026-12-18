@@ -11,15 +11,21 @@ import {priority,teamView} from './team.mjs'
 const seek=pursuit(JSON.parse(readFileSync(new URL('./fountain.json',import.meta.url))))
 const vision=process.argv.includes('--vision'),relative=vision||process.argv.includes('--relative')
 const teamDim=vision?scanDim:relative?relativeDim:lockDim,wait=vision?7*scanCommands:relative?63:42
-let games,controller,samples,level=5,stop=decisionEnd
+let continuous=false,games,controller,samples,level=5,stop=decisionEnd
 const stride=7*teamDim+1+(vision?4*rays:0)
 for await(const line of createInterface({input:process.stdin})){
-  const {reset,first,second,lesson,horizon,motor,std,duel,chase}=JSON.parse(line)
+  const {reset,first,second,lesson,horizon,motor,std,duel,chase,league}=JSON.parse(line)
   if(chase){
     const reply=new Float32Array(games.length*18)
     games.forEach((g,i)=>{
       const before=g.found
       g.hunt.choose(chase[i])
+      if(continuous){
+        let seen=0
+        for(let j=0;j<10;j++){g.step();seen+=g.visible}
+        reply.set([seen/5-1,seen,...g.hunt.observe()],18*i)
+        return
+      }
       for(let j=0;j<30&&g.found<2;j++)g.step()
       reply.set([g.found-before,g.found,...g.hunt.observe()],18*i)
     })
@@ -27,6 +33,7 @@ for await(const line of createInterface({input:process.stdin})){
     continue
   }
   if(reset){
+    continuous=!!league
     level=lesson??5
     stop=horizon??decisionEnd
     controller=loadMotor(motor)
@@ -37,7 +44,7 @@ for await(const line of createInterface({input:process.stdin})){
         samples.push([index,x,y])
         return y
       }
-      return match(seed,11,vision?'vision':relative?'relative':true,level,vision?controller:controller?sample:null)
+      return match(seed,11,vision?'vision':relative?'relative':true,level,vision?controller:controller?sample:null,continuous)
     })
   }
   samples=[]
