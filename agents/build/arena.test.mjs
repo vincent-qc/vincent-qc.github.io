@@ -104,3 +104,24 @@ test('simultaneous carries reserve different destinations',()=>{
   const side=place(w.pieces[0],w.pieces,null,0)
   assert.notEqual(place(w.pieces[0],w.pieces,side,0),side)
 })
+
+test('shipped placement actor uses the expanded action set and releases every grip',()=>{
+  const weights=JSON.parse(readFileSync(new URL('./placement.json',import.meta.url)))
+  assert.equal(weights['head.bias'].length,options)
+  const act=policy(weights)
+  let placementsUsed=0
+  for(let stage=5;stage<=10;stage++){
+    const g=match(1234,stage)
+    for(let t=0;t<100;t++){
+      if(t%20===0){
+        const moves=[0,1].map(i=>act(g.observe(i)))
+        placementsUsed+=moves.filter(id=>id%options>=4).length
+        g.choose(moves)
+      }
+      g.step()
+    }
+    assert.ok(g.w.actors.every(a=>!a.held))
+    assert.ok(g.w.pieces.every(p=>!p.held))
+  }
+  assert.ok(placementsUsed>0)
+})

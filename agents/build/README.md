@@ -1,14 +1,32 @@
 # Base-building experiment
 
-[Example enclosure](http://127.0.0.1:5188/?build=700000) · [Scattered start](http://127.0.0.1:5188/?build=700000&scatter)
+[Cycle through five layouts](http://127.0.0.1:5188/?build=880000&layout=mixed)
 
-Two blue hiders share a PPO policy with self-attention over five hedge tokens. No stairs are spawned. The hedges are 0.8 units thick and 1.8 units tall. Each starts with a randomized length, position and yaw. Ring starts place five loose hedges around the team. Scattered starts sample positions and orientations independently with rejection for overlap, starting clearance and arena bounds. Lengths in ring and scattered modes range from 3.9 to 7.4 units.
+Two blue hiders share a PPO policy with self-attention over five hedge tokens. No stairs are spawned. The hedges are 0.8 units thick and 1.8 units tall. Each starts with a randomized length, position and yaw. Ring starts place five loose hedges around the team. Scattered starts sample positions and orientations independently with rejection for overlap, starting clearance and arena bounds. The current demo scales proposed lengths by 0.85 before collision checks. Ranges are 3.315–6.29 in ring and scattered starts, 2.89–4.76 in rows and 3.06–6.63 elsewhere.
 
-Every two seconds each hider selects a piece and one of four inward pull distances (0, 1.5, 3, 4.5 units), or waits. A shared feedback controller approaches the piece, grabs it, pulls toward the team center, and locks if in reach. The nearer dragon handles conflicting requests. These are high-level actions. The choice of center, motor skills, locking, evasion and seeker behavior are programmed. This experiment does not establish that primitive movement or a general fort-building strategy emerged independently.
+Every two seconds each hider can wait or select a hedge. For each hedge it can choose one of four inward pulls (0, 1.5, 3, 4.5 units) or either of two ranked placements. The controller defines four sides around the team's starting center, oriented along the two starting dragons. It ranks vacant sides by travel distance plus 1.5 times the required turn in radians. It reserves simultaneous goals and falls back to an inward pull if no side is available. The nearer dragon handles conflicting requests for the same piece.
+
+A feedback controller approaches, grabs, translates and turns the piece with the existing physics commands. It chooses the shorter rotation modulo 180 degrees. Long carries can span two decision periods. During the second period the carrier finishes its current job and ignores fresh requests. The controller locks at the target or timeout if in reach. These are high-level actions. The choice of center, motor skills, locking, evasion and seeker behavior are programmed. This experiment does not establish that primitive movement or a general fort-building strategy emerged independently.
 
 The hiders have ten seconds to build. For thirty seconds a scripted seeker follows a shortest ground route through unlocked pieces and patrols when cut off. Hiders flee if seen. The search runs at triple speed in the viewer. Visibility and reachability differ because a sightline can pass through a gap smaller than a dragon.
 
-## Training
+## Short-hedge placement
+
+Run from this directory with the checked-in mixed.json. The evaluation script replaces placement.json, which the viewer uses for all six starts.
+
+```sh
+python train.py --place
+python place_eval.py
+node --test arena.test.mjs
+```
+
+Training copies the prior actor and initializes the two new action rows from the long and medium pulls, adding +3 and +1 to their logits to encourage early use. The critic and optimizer start fresh. Training uses the same layout mix as the mixed run below for 120 updates on seeds 910000–921519 (4,608,000 arena steps). The shaping weight begins at 2 and fades to zero over 40 updates. Every 20 updates, a candidate is saved. Selection uses 20 maps per non-ring family from seed 940000, scoring hidden fraction plus new closure rate minus sampled exposure. Ring results are reported separately. The fits diagnostic counts requested actions, including requests ignored during a longer carry.
+
+Update 120 won validation. On 48 fresh seeds per non-ring family (960000–960047), both policies used identical shorter hedges. Compared with mixed.json, placement.json increased new closures from 16 to 43 out of 240, increased mean time hidden from 39.59% to 47.01% and reduced sampled exposure from 52.15% to 37.49%. New closures by family were 8 scattered, 5 rows, 11 hall, 2 clusters and 17 cross lanes. On the same 48 ring seeds the new policy closed 27 versus 23 with the original ring actor. The new policy requests ranked placements on 99% of non-ring decisions. This comparison measures the combined effect of the new controller and training. It does not isolate the effect of length.
+
+[Cross-lane enclosure](http://127.0.0.1:5188/?build=960046&layout=lanes) · [Hall enclosure](http://127.0.0.1:5188/?build=960020&layout=hall)
+
+## Original training before shortening hedges
 
 The reverse curriculum starts with a loose panel and gradually introduces displacement, two open sections, a randomized ring, then scattered pieces. Each level advances on a success threshold after at least five updates or a cap of seventeen updates. A quarter of arenas rehearse previous tasks after the first level. Shaping rewards changes in the shortest ground route and whether both hiders are cut off. A flood fill treats only locked hedge cores and the building as solid, with clearance for the seeker. The training grid spacing is 0.5 and evaluation uses 0.2. The auxiliary reward decreases to zero for the end of training. The terminal reward is the fraction of hider time unseen.
 
@@ -43,9 +61,9 @@ node --test arena.test.mjs
 sh ../../little-worlds/serve.sh
 ```
 
-## Mixed layouts
+## Mixed layouts before shortening hedges
 
-[Cycle through five layouts](http://127.0.0.1:5188/?build=880000&layout=mixed) or [watch a successful build near the hall](http://127.0.0.1:5188/?build=880005&layout=hall). Ring mode retains the original builder.json. All other starts use mixed.json. Rows use lengths of 3.4–5.6 units. Hall frontage, clusters and cross lanes use 3.6–7.8. Thickness stays at 0.8.
+The previous viewer used builder.json on rings and mixed.json elsewhere. The historical measurements below used the original hedge lengths. Use revision 8436764 to reproduce those runs.
 
 The scripted seeker scores 24 headings with penalties for abrupt turns, reversing and losing sight. On the original policy and seeds 700000–700063, turns over 120 degrees per search fell from 4.75 to 0.88 on rings and from 2.69 to 0.44 on scattered maps. The diagnostic ignores displacements under 0.025 units per tick.
 
