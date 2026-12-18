@@ -148,5 +148,5 @@ export function episode(seed,stage=4,mode='full'){
     state.hidden+=hidden
     return hidden
   }
-  return Object.assign(state,{observe,teacher,step,coords})
+  return Object.assign(state,{observe,teacher,step,coords,legal:sim.legal})
 }

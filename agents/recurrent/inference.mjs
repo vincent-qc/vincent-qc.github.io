@@ -1,5 +1,5 @@
 // PyTorch GRU gate order is reset, update, candidate. Weights are row-major.
-function affine(matrix,bias,input){
+export function affine(matrix,bias,input){
   const y=new Float32Array(bias.length)
   for(let i=0,k=0;i<y.length;i++){
     let sum=bias[i]
