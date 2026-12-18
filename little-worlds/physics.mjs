@@ -116,10 +116,18 @@ export function physics(world){
     p.held=null;a.held=null
     return align(p)
   }
+  function nearest(a){
+    return a.held??world.pieces.filter(p=>!p.fixed&&local(p,a).gap<=1.45)
+      .sort((p,q)=>local(p,a).gap-local(q,a).gap)[0]
+  }
+  function legal(a){
+    const p=nearest(a),free=p&&!p.lock&&!p.held
+    return [true,!!(free&&a.y<=.05&&!world.actors.some(o=>local(p,o).gap===0)),
+      !!a.held,!!(free||a.held),!!p&&p.lock===a.team]
+  }
   function action(a,key){
     if(key==='grab'&&a.held)return release(a)?'Aligned':'Released'
-    const p=a.held??world.pieces.filter(p=>!p.fixed&&local(p,a).gap<=1.45)
-      .sort((p,q)=>local(p,a).gap-local(q,a).gap)[0]
+    const p=nearest(a)
     if(!p)return 'Move closer to a hedge or stairs'
     if(p.lock&&p.lock!==a.team)return 'Locked by the other team'
     if(p.held&&p.held!==a)return 'Already held'
@@ -206,5 +214,5 @@ export function physics(world){
     remaining+=dt
     while(remaining>=tick-1e-10){advance(inputs);remaining-=tick}
   }
-  return {action,step,release}
+  return {action,step,release,nearest,legal}
 }
