@@ -6,6 +6,37 @@
 
 During the fifteen-second setup the blue dragons choose seven two-second jobs, then spend one second taking cover. The orange dragon has thirty seconds to spot both hiders. A single clear sighting within 8.5 units counts. A found dragon lies down and becomes a static solid body. The remaining dragon can still seek cover. Finding both ends the round early. The viewer shows the search at triple speed.
 
+### Relative placement
+
+The hiders choose one of nine commands per hedge, or wait. In addition to the six earlier commands they can extend an existing wall, form a right angle or aim between two anchors. The controller ranks candidate poses using the positions and angles of stone walls and locked hedges. It slows down near the chosen pose. A carry can still fall short or collide with another object. Lock and release preserve the actual pose.
+
+To repeat the run from the previous overlap.json policy in this directory, use the existing Node physics dependencies and a Python environment with PyTorch and NumPy.
+
+```sh
+python curriculum.py
+python relative_select.py
+python combine.py
+node quad_eval.mjs overlap fountain 3400000 192 plan
+node quad_eval.mjs garden fountain 3400000 192 plan
+```
+
+Each PPO batch contains 96 rounds. The first four lessons have one small gap, one displaced hedge, two displaced hedges and four nearby loose hedges. These construction exercises run for three, four, five and seven decisions respectively. Advancing requires at least 96 successful examples within a stage. A success requires four locked hedges, a maximum uncovered span below 0.5 units and both ground routes blocked. Stage four also uses demonstrations from a scripted builder, filtered for success. The last stage uses the normal randomized Quad and the full pursuit against the frozen seeker.
+
+The gap metric projects the stone walls and locked hedges within 0.65 units of each side onto a 5.1 by 4.7 reference rectangle around the home garden. It measures the longest continuous uncovered run around that perimeter, including across corners. It estimates the size of an opening. A wall outside this band can still block sight, and an angled gap inside it can still be visible. The simulator separately checks reachability and samples sightlines.
+
+Validation compares six stage-five checkpoints on seeds 3300000–3300095. The deployment check also compares the winning checkpoint alone with a pool of plans from that checkpoint and overlap.json. The planner only simulates construction before choosing a plan. Test seeds begin at 3400000.
+
+The accepted training run used 50,688 PPO rounds, including 16,896 full Quads. The fourth lesson used 340 successful demonstrations. Validation selected the 160th update of the final stage. The viewer compares four plans per policy, eight in total, using the new relative policy and the previous overlap checkpoint.
+
+| 192 test layouts | Previous | Relative alone | Combined demo |
+| --- | ---: | ---: | ---: |
+| Mean largest uncovered span | 4.55 | 4.22 | 3.70 |
+| Both ground paths blocked | 50 | 43 | 69 |
+| Hider wins | 32 | 29 | 37 |
+| Mean planning time in ms | 75 | 65 | 124 |
+
+The combined demo uses more planning work per round. The comparison measures the whole system and cannot isolate the effect of additional training.
+
 ### Hedge overlap and fine-tuning
 
 Quad hedges use a 0.18-unit inset at each end and 0.04 along each side. Two ends can overlap by 0.36 units. The solver and ground path check share those dimensions. Sightlines still use the full foliage.
@@ -25,7 +56,7 @@ The hiders receive partial credit for reducing gaps within 1.25 units of locked 
 
 The coordinated policy chooses a hedge and one of six actions, or waits. Four carry actions aim at the front, inner, back and outer sides of the garden. The other actions lock or unlock an individual hedge. Carries release on arrival or timeout. Neither release nor lock snaps a hedge into place. Locking freezes the current pose. A teammate can unlock it within reach. Approach, grip within the middle 64% of the hedge, steering and taking cover still use controllers.
 
-The demo loads overlap.json under the runtime name team.json. The source team.json retains the earlier ten-second policy for comparisons. Append `&solo` to run the earlier independent hiders.
+The demo loads garden.json under the runtime name team.json. The source team.json retains the earlier ten-second policy for comparisons. Append `&solo` to run the earlier independent hiders.
 
 Every two seconds the first hider proposes a job. The other observes its hedge, destination and orientation before choosing from the remaining pieces. Both then move together. Priority alternates. Eight wall flags describe the fixed geometry and another flag identifies the fountain.
 
