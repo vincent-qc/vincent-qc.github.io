@@ -19,3 +19,22 @@ The layout varies around a two-sided stone corner. Closure means the ground
 flood fill cannot reach either hider through locked cover, even if a sightline
 remains. Breach counts a seeker reaching 90% of wall height. The search lasts
 up to 35 seconds. Each capture requires six consecutive visible simulation ticks.
+
+## Random Quad
+
+Run `node courtyard_train.mjs --quad` for 3,840 additional full-map episodes
+starting at the 4,800-episode corner checkpoint. The first 768 are preparation
+drills. Seekers then train against frozen hiders for 672 games before joint
+self-play. Workers receive the map mode explicitly. The selected pair in
+`quad-tactics.json` is the 7,200 checkpoint in `league-runs/quad-tactics/`.
+Use that file as the standalone demo's team.json. Omit the seed with
+`/?build&layout=quad` for a new map on load.
+
+Hiders choose construction options and short dashes or holds. The escape
+features include distances and exposure to both seekers. Seekers get a noisy
+bearing at option selection and can investigate the garden, flank or use
+the ramp. Placement, walking and ramp control use scripted motors.
+Run `node quad_showcase.mjs` for 80 paired trials and cross-play against the
+original policies. A moved hedge must finish locked near a goal after moving
+over 1.2 units. Coordination counts both builders completing place actions.
+Climbing is measured by height and does not imply capture.

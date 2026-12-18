@@ -118,7 +118,7 @@ export function planQuad(seed,act){
 }
 
 export function builderRound(seed,weights,stage){
-  if(weights.courtyard)return courtyardRound(seed,weights.courtyard)
+  if(weights.courtyard)return courtyardRound(seed,weights.courtyard,weights.randomQuad)
   const records=weights.replays
   const replay=records?.[((seed-1)%records.length+records.length)%records.length]
   if(replay)seed=replay.seed

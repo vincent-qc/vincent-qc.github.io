@@ -3,9 +3,10 @@ import { create, height } from '../../little-worlds/fort.mjs'
 import { physics } from '../../little-worlds/physics.mjs'
 import { visible } from '../recurrent/env.mjs'
 import { rng } from '../game.mjs'
-import { flood } from './arena.mjs'
+import { flood, layout } from './arena.mjs'
 import { construction } from './construction.mjs'
 import { yawError } from './placement.mjs'
+import { escapes, route } from './quad_skills.mjs'
 import { shelter } from './search.mjs'
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
@@ -80,8 +81,25 @@ function garden(rand, stage) {
   return { w, goals, center: { x, z }, side }
 }
 
+// Use the full Quad generator, including remote hedges and all four ramp sites.
+function randomQuad(seed) {
+  const { w, center } = layout(seed, 11)
+  const side = Math.sign(center.x)
+  w.actors[2].x = -1.4
+  w.actors.push({ ...w.actors[2], x: 1.4, id: 3 })
+  const corner = w.stones.filter((p) => p.x * side > 0 && p.z < 0)
+  const x = side * 5.45
+  const goals = [
+    { x, z: -2.65, yaw: 0, slot: 0 },
+    { x: side * 2.9, z: -5.1, yaw: Math.PI / 2, slot: 1 },
+  ]
+  if (!corner.some((p) => !p.yaw)) goals.push({ x, z: -7.55, yaw: 0, slot: 2 })
+  if (!corner.some((p) => p.yaw)) goals.push({ x: side * 8, z: -5.1, yaw: Math.PI / 2, slot: 3 })
+  return { w, goals, center, side }
+}
+
 function decide(options, weights, random, temperature, log, t) {
-  const scores = options.map((o) => o.f.reduce((v, x, i) => v + weights[i] * x, 0) / temperature)
+  const scores = options.map((o) => o.f.reduce((v, x, i) => v + (weights[i] ?? 0) * x, 0) / temperature)
   const max = Math.max(...scores),
     mass = scores.map((v) => Math.exp(v - max))
   const sum = mass.reduce((a, b) => a + b)
@@ -91,16 +109,18 @@ function decide(options, weights, random, temperature, log, t) {
   if (log)
     log.push({
       t,
-      grad: chosen.f.map(
-        (x, j) => (x - mass.reduce((s, v, i) => s + (v * options[i].f[j]) / sum, 0)) / temperature,
+      grad: weights.map(
+        (_, j) =>
+          ((chosen.f[j] ?? 0) - mass.reduce((s, v, i) => s + (v * (options[i].f[j] ?? 0)) / sum, 0)) /
+          temperature,
       ),
     })
   return chosen
 }
 
-export function duel(seed, weights, stage = 3, training = false) {
+export function duel(seed, weights, stage = 3, training = false, randomMap = false) {
   const rand = rng(Math.imul(seed, 2654435761))
-  const { w, goals, center, side } = garden(rand, stage)
+  const { w, goals, center, side } = randomMap ? randomQuad(seed) : garden(rand, stage)
   const engine = physics(w, 1.15),
     tools = construction(w, center, engine)
   const blue = w.actors.slice(0, 2),
@@ -118,12 +138,24 @@ export function duel(seed, weights, stage = 3, training = false) {
     highest = 0,
     prep = maxPrep
   const error = (p, g) => D(p, g) + 1.5 * Math.abs(yawError(p.yaw, g.yaw))
+  const fitError = (p, i) =>
+    randomMap ? Math.min(...goals.map((g) => error(p, g))) : error(p, goals[i])
+  const origins = w.pieces.map((p) => ({ ...p }))
+  const builders = new Set()
+  const movements = w.actors.map((a) => ({ ...a }))
+  score.travel = score.carries = score.cover = score.coordinated = 0
   const temp = training ? 1 : 0.55
   function build(a) {
     const peer = jobs[1 - a.id],
       list = []
     for (const [j, p] of w.pieces.entries()) {
       if (p.lock || p === peer?.p) continue
+      if (
+        randomMap &&
+        D(p, center) > 9 &&
+        w.pieces.some((q) => !q.lock && q !== peer?.p && D(q, center) < 7)
+      )
+        continue
       for (const [slot, goal] of goals.entries()) {
         if (peer?.goal === goal || w.pieces.some((q) => q.lock && error(q, goal) < 0.65)) continue
         const e = error(p, goal)
@@ -147,11 +179,12 @@ export function duel(seed, weights, stage = 3, training = false) {
           ],
         })
       }
+      if (randomMap && fitError(p, j) > 1.15) continue
       list.push({
         p,
         goal: p,
         action: 0,
-        f: [0, 0, 0, 0, 0, 0, 0, 0, 1, +(error(p, goals[j]) < 0.65), D(a, p) / 10, t / maxPrep],
+        f: [0, 0, 0, 0, 0, 0, 0, 0, 1, +(fitError(p, j) < 0.65), D(a, p) / 10, t / maxPrep],
       })
     }
     list.push({ idle: true, f: Array(12).fill(0) })
@@ -165,15 +198,24 @@ export function duel(seed, weights, stage = 3, training = false) {
     }
     if (j.idle)
       return motor(a, { x: center.x + (a.id ? -1.2 : 1.2) * side, z: center.z + (a.id ? -0.6 : 0.6) })
-    if (j.action && a.held && error(j.p, j.goal) < 0.42) {
-      engine.action(a, 'place', j.goal, j.p)
+    if (randomMap && j.action && !a.held && D(a, j.p) > 3.6) {
+      if (!j.via || t % 5 === 0) {
+        const p = j.p
+        const k = Math.sign((a.x - p.x) * Math.sin(p.yaw) + (a.z - p.z) * Math.cos(p.yaw)) || 1
+        j.via = route(w, a, { x: p.x + 1.85 * k * Math.sin(p.yaw), z: p.z + 1.85 * k * Math.cos(p.yaw) })
+      }
+      return motor(a, j.via)
+    }
+    if (j.action && a.held && error(j.p, j.goal) < (randomMap ? 0.58 : 0.42)) {
+      if (engine.action(a, 'place', j.goal, j.p) === 'Locked') builders.add(a.id)
       jobs[a.id] = null
       return {}
     }
     const result = tools.move(
       a,
       j,
-      (actor, p, s) => motor(actor, p, Math.min(s, actor.held ? 1.75 : 3.1)),
+      (actor, p, s) =>
+        motor(actor, p, Math.min(s, randomMap ? (actor.held ? 3.3 : 4.4) : actor.held ? 1.75 : 3.1)),
       false,
       t * 2,
     )
@@ -184,6 +226,12 @@ export function duel(seed, weights, stage = 3, training = false) {
     return result
   }
   // Each seeker receives an intermittent bearing, never a hidden target position.
+  const rampTarget = () =>
+    randomMap
+      ? w.pieces
+          .filter((q) => Math.abs(Math.cos(q.yaw)) > 0.8 && D(q, goals[0]) < 2)
+          .sort((u, v) => D(u, goals[0]) - D(v, goals[0]))[0]
+      : w.pieces[0]
   function attack(a) {
     const peer = jobs[5 - a.id],
       x = center.x,
@@ -191,9 +239,16 @@ export function duel(seed, weights, stage = 3, training = false) {
     const target = blue.find((b) => !b.found)
     const hint = Math.atan2(target.x - a.x, target.z - a.z) + (rand() - 0.5) * 0.4
     const points = [{ x, z: z + 4.8 }, { x: x - side * 4.7, z }, { x: x + side * 4.7, z }, { x, z }, r]
+    if (randomMap) {
+      const range = 6.5
+      points[3] = {
+        x: Math.max(-10.9, Math.min(10.9, a.x + Math.sin(hint) * range)),
+        z: Math.max(-10.9, Math.min(10.9, a.z + Math.cos(hint) * range)),
+      }
+    }
     const options = []
     points.forEach((p, k) => {
-      if (k === 4 && (peer?.k === 4 || a.y > 0.1)) return
+      if (k === 4 && (peer?.k === 4 || a.y > 0.1 || !rampTarget())) return
       const bearing = Math.cos(hint - Math.atan2(p.x - a.x, p.z - a.z))
       options.push({
         p,
@@ -215,11 +270,19 @@ export function duel(seed, weights, stage = 3, training = false) {
     return { ...j, until: t + (j.k === 4 ? 95 : 36), phase: 0 }
   }
   function ramp(a, j) {
-    const p = w.pieces[0],
-      goal = { x: center.x, z: p.z + (p.depth + r.depth) / 2 }
+    const p = rampTarget()
+    if (!p) {
+      j.until = t
+      return motor(a, center)
+    }
+    const goal = { x: randomMap ? p.x : center.x, z: p.z + (p.depth + r.depth) / 2 }
     if (j.phase === 0 && D(r, goal) < 0.12) j.phase = 2
     if (j.phase === 0) {
       const start = { x: r.x, z: r.z + 2.17 }
+      if (randomMap && D(a, start) > 2.6) {
+        if (!j.via || t % 5 === 0) j.via = route(w, a, start)
+        return motor(a, j.via)
+      }
       if (a.z < r.z + 0.65) return motor(a, { x: r.x - side * 2.45, z: r.z + 1.5 })
       if (D(a, start) > 0.17) return motor(a, start)
       if (engine.action(a, 'grab', undefined, r) !== 'Holding') return {}
@@ -227,10 +290,13 @@ export function duel(seed, weights, stage = 3, training = false) {
       score.ramps++
     }
     if (j.phase === 1) {
-      if (D(r, goal) > 0.07) {
+      if (D(r, goal) > 0.07 || (randomMap && Math.abs(Math.sin(r.yaw / 2)) > 0.05)) {
         return {
           ...motor(a, { x: a.x + goal.x - r.x, z: a.z + goal.z - r.z }, 3.6),
-          angular: Math.max(-1, Math.min(1, -3 * r.yaw)),
+          angular: Math.max(
+            -1,
+            Math.min(1, -3 * (randomMap ? Math.atan2(Math.sin(r.yaw), Math.cos(r.yaw)) : r.yaw)),
+          ),
         }
       }
       engine.release(a, undefined, false)
@@ -261,27 +327,49 @@ export function duel(seed, weights, stage = 3, training = false) {
         if (!a.found) {
           const nearest = D(a, red[0]) < D(a, red[1]) ? red[0] : red[1]
           if (!jobs[a.id] || t % 8 === 0)
-            jobs[a.id] = shelter({ ...w, actors: [...blue, nearest, red[3 - nearest.id]] }, center, a)
+            jobs[a.id] =
+              randomMap && weights[0].length > 12
+                ? decide(escapes(w, a, red, center, blue[1 - a.id]), weights[0], rand, temp, logs[0], t)
+                : shelter({ ...w, actors: [...blue, nearest, red[3 - nearest.id]] }, center, a)
           inputs[a.id] = motor(a, jobs[a.id], 3.9)
         }
       for (const a of red) inputs[a.id] = seek(a)
     }
     engine.step(0.1, inputs)
     t++
-    if (t < prep && w.pieces.every((p) => p.lock)) prep = Math.min(prep, t + 14)
+    if (
+      t < prep &&
+      (w.pieces.every((p) => p.lock) ||
+        (randomMap && goals.every((g) => w.pieces.some((p) => p.lock && error(p, g) < 0.65))))
+    )
+      prep = Math.min(prep, t + 14)
     if (t === prep) {
       for (const a of blue) engine.release(a, undefined, false)
       jobs.fill(null)
       score.closed = +flood(w, 0.2).closed
       score.locks = w.pieces.filter((p) => p.lock).length
-      score.fit = w.pieces.reduce((v, p, i) => v + Number(!!p.lock) * Math.exp(-error(p, goals[i])), 0)
+      score.fit = w.pieces.reduce((v, p, i) => v + Number(!!p.lock) * Math.exp(-fitError(p, i)), 0)
       quality = score.fit * 2 + score.closed * 2
+      if (randomMap) {
+        score.carries = w.pieces.filter(
+          (p, i) => p.lock && D(p, origins[i]) > 1.2 && fitError(p, i) < 0.85,
+        ).length
+        score.coordinated = +(builders.size === 2)
+        score.cover = blue.reduce((s, b) => s + red.filter((a) => !visible(w, a, b, 25)).length, 0) / 4
+        quality += score.carries * 1.6 + score.coordinated * 2 + score.cover
+      }
     }
     if (t <= prep) return
+    if (randomMap && t % 10 === 0)
+      for (const a of blue) {
+        if (!a.found) score.travel += Math.min(3, D(a, movements[a.id]))
+        movements[a.id] = { x: a.x, z: a.z }
+      }
     red.forEach((a, i) => {
       highest = Math.max(highest, a.y)
       if (a.y >= height * 0.9) score.breach = 1
-      const aim = Math.atan2(center.x - a.x, center.z - a.z)
+      const gaze = randomMap && jobs[a.id].k === 3 ? jobs[a.id].p : center
+      const aim = Math.atan2(gaze.x - a.x, gaze.z - a.z)
       if (!a.held) a.heading = aim + 0.36 * Math.sin(t * 0.15 + i)
       blue.forEach((b, k) => {
         if (b.found) return
@@ -311,15 +399,19 @@ export function duel(seed, weights, stage = 3, training = false) {
       return t >= prep + 350 || score.found === 2
     },
     rewards: () => [
-      quality + (stage >= 2 ? score.hidden * 3 - score.found : 0),
-      3 * score.found + 2 * (score.found === 2) + 2 * score.breach + highest - 2 * score.hidden,
+      quality + (stage >= 2 ? score.hidden * 3 - score.found + Math.min(1.5, score.travel / 20) : 0),
+      3 * score.found +
+        2 * (score.found === 2) +
+        (randomMap ? 4 : 2) * score.breach +
+        highest -
+        2 * score.hidden,
     ],
   }
 }
 
 // Keep inference and physics on the training clock and interpolate for display.
-export function courtyardRound(seed, weights) {
-  const g = duel(seed, weights),
+export function courtyardRound(seed, weights, randomMap = false) {
+  const g = duel(seed, weights, 3, false, randomMap),
     view = structuredClone(g.w)
   const bodies = (w) => [...w.actors, ...w.pieces, ...w.ramps]
   const from = bodies(g.w),
@@ -347,7 +439,10 @@ export function courtyardRound(seed, weights) {
     const count = g.score.found
     if (g.done)
       return count === 2 ? 'Seekers win · both found' : 'Hiders win · ' + (2 - count) + ' hidden'
-    if (g.t < g.prep) return 'Building · ' + view.pieces.filter((p) => p.lock).length + '/2 locked'
+    if (g.t < g.prep)
+      return (
+        'Building · ' + view.pieces.filter((p) => p.lock).length + '/' + view.pieces.length + ' locked'
+      )
     return (
       (count ? 'One left' : view.ramps[0].held ? 'Moving ramp' : 'Searching') +
       ' · ' +

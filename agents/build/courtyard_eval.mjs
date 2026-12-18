@@ -13,7 +13,7 @@ for (const [label, weights] of [
     examples = []
   for (let i = 0; i < n; i++) {
     const seed = 850000 + i
-    const g = duel(seed, weights)
+    const g = duel(seed, weights, 3, false, process.argv.includes('--quad'))
     while (!g.done) g.step()
     if (g.prep > 150 || g.t > 500 || g.w.actors.some((a) => !Number.isFinite(a.x + a.y + a.z)))
       throw Error('Invalid round ' + seed)

@@ -33,3 +33,37 @@ test('web and training clocks agree through a ramp assault', () => {
   )
   assert.ok(round.view.actors.every((a, i) => Math.abs(a.x - g.w.actors[i].x) < 1e-6))
 })
+
+test('random Quads vary the furniture while preserving four players and the prep limit', () => {
+  const counts = new Set(),
+    ramps = new Set()
+  for (let seed = 850000; seed < 850012; seed++) {
+    const game = builderRound(seed, { ...model, randomQuad: true }, 11)
+    const {
+      actors,
+      pieces,
+      ramps: [r],
+    } = game.view
+    counts.add(pieces.length)
+    ramps.add(Math.sign(r.x) + ',' + Math.sign(r.z))
+    assert.equal(actors.length, 4)
+    assert.ok(pieces.length >= 2)
+    assert.doesNotMatch(game.sample(15), /Building/)
+    game.sample(50)
+    assert.ok(actors.every((a) => Number.isFinite(a.x + a.z + a.y)))
+  }
+  assert.ok(counts.size > 1 && ramps.size > 1)
+})
+
+test('trained full Quad pair coordinates placements and uses the ramp', () => {
+  const pair = JSON.parse(readFileSync(new URL('./quad-tactics.json', import.meta.url)))
+  const round = builderRound(940018, pair, 11)
+  let climb = 0
+  for (let t = 0; t <= 250; t++) {
+    round.sample(t / 10)
+    climb = Math.max(climb, ...round.view.actors.slice(2).map((a) => a.y))
+  }
+  assert.ok(round.view.pieces.filter((p) => p.lock).length >= 2)
+  assert.ok(climb >= 1.62)
+  assert.equal(round.view.actors.filter((a) => a.found).length, 2)
+})
