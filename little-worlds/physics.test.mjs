@@ -172,3 +172,31 @@ test('lighter Quad hedges carry farther but still settle after release',()=>{
   }
   assert.ok(carry(true)>1.1*carry(false))
 })
+
+test('Quad hedge tips overlap slightly while the long sides stay solid',()=>{
+  function pair(x,z,yaw=0){
+    const {w,p,q}=jointScene(x,z,yaw)
+    w.actors=[]
+    for(const hedge of [p,q])Object.assign(hedge,{w:4.1,d:.95,angle:0,lightweight:true})
+    const sim=physics(w)
+    sim.step(.2)
+    return p
+  }
+  // An end-to-end overlap of .32 is legal, but .50 must separate.
+  assert.ok(Math.abs(pair(3.78,0).x-3.78)<1e-6)
+  assert.ok(pair(3.6,0).x>=3.73)
+  assert.ok(pair(0,.76).z>=.86)
+  // One end can overlap the long face by .20 at a corner.
+  assert.ok(Math.abs(pair(0,2.325,Math.PI/2).z-2.325)<1e-6)
+})
+
+test('a locked Quad hedge still blocks a dragon approaching the tip',()=>{
+  const {w,q,a}=jointScene(5,0)
+  w.pieces=[q]
+  Object.assign(q,{w:4.1,d:.95,angle:0,lightweight:true})
+  Object.assign(a,{x:5,z:0})
+  const sim=physics(w)
+  sim.step(2,{[a.id]:{x:-5}})
+  assert.ok(a.x>2.97&&a.x<3.1)
+  assert.equal(q.x,0)
+})

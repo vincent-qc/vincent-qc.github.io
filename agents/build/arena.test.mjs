@@ -468,7 +468,7 @@ test('the new setup lasts fifteen seconds and preserves thirty seconds of search
 
 test('deployed construction policy uses seven decisions and a cover interval',async()=>{
   const {planQuad}=await import('./policy.mjs')
-  const params=JSON.parse(readFileSync(new URL('./locks.json',import.meta.url)))
+  const params=JSON.parse(readFileSync(new URL('./overlap.json',import.meta.url)))
   const act=policy(params)
   assert.ok(act.learnLocks)
   for(const seed of [6,1850061,1950000]){
@@ -490,4 +490,21 @@ test('deployed construction policy uses seven decisions and a cover interval',as
     assert.match(round.sample(14.9),/^Building/)
     assert.doesNotMatch(round.sample(15.1),/^Building/)
   }
+})
+
+test('partial join reward increases as a locked hedge closes a home gap',()=>{
+  const g=match(6,11,true),{x,z}=g.center
+  const p={x:x-1,z,width:2,depth:.95,yaw:0,lock:'blue'}
+  const q={...p,x:x+1.9,lock:null}
+  g.w.stones=[]
+  g.w.pieces=[p,q]
+  assert.equal(g.joins(true),0)
+  q.lock='blue'
+  const far=g.joins(true)
+  q.x=x+1.2
+  assert.ok(far>0&&g.joins(true)>far)
+  assert.equal(g.joins(),0)
+  q.x=x+1
+  assert.equal(g.joins(),2)
+  assert.equal(g.joins(true),2)
 })

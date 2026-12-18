@@ -6,11 +6,26 @@
 
 During the fifteen-second setup the blue dragons choose seven two-second jobs, then spend one second taking cover. The orange dragon has thirty seconds to spot both hiders. A single clear sighting within 8.5 units counts. A found dragon lies down and becomes a static solid body. The remaining dragon can still seek cover. Finding both ends the round early. The viewer shows the search at triple speed.
 
+### Hedge overlap and fine-tuning
+
+Quad hedges use a 0.18-unit inset at each end and 0.04 along each side. Two ends can overlap by 0.36 units. The solver and ground path check share those dimensions. Sightlines still use the full foliage.
+
+From this directory run the following with the saved locks.json checkpoint and the same seeker.
+
+```sh
+python team_train.py --refine
+python refine_select.py
+node quad_eval.mjs locks fountain 2050000 192 plan
+node quad_eval.mjs overlap fountain 2050000 192 plan
+```
+
+The hiders receive partial credit for reducing gaps within 1.25 units of locked hedge endpoints near home. Fine-tuning uses 60 PPO updates of 96 rounds each. We selected update 60 on 96 validation layouts. With the new physics on 192 separate layouts, the new team blocked both ground paths in 50 rounds versus 32 for locks.json. Hider wins fell from 28 to 21. Ground path closure does not guarantee visual cover.
+
 ### Learned locks
 
 The coordinated policy chooses a hedge and one of six actions, or waits. Four carry actions aim at the front, inner, back and outer sides of the garden. The other actions lock or unlock an individual hedge. Carries release on arrival or timeout. Neither release nor lock snaps a hedge into place. Locking freezes the current pose. A teammate can unlock it within reach. Approach, grip within the middle 64% of the hedge, steering and taking cover still use controllers.
 
-The demo loads locks.json under the runtime name team.json. The source team.json retains the earlier ten-second policy for comparisons. Append `&solo` to run the earlier independent hiders.
+The demo loads overlap.json under the runtime name team.json. The source team.json retains the earlier ten-second policy for comparisons. Append `&solo` to run the earlier independent hiders.
 
 Every two seconds the first hider proposes a job. The other observes its hedge, destination and orientation before choosing from the remaining pieces. Both then move together. Priority alternates. Eight wall flags describe the fixed geometry and another flag identifies the fountain.
 

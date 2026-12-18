@@ -20,11 +20,13 @@ function surface(p,q){
   return p.stair?height*Math.max(1,Math.min(steps,Math.ceil((.5-q.z/p.depth)*steps)))/steps:height
 }
 
-// Soft foliage extends beyond the physical core. Inset each end by .10
-// and each side by .04. Stairs keep their original footprint.
-function core(p){
-  const inset=p.stair?0:.08
-  return [p.width-(p.width>p.depth?2.5:1)*inset,p.depth-(p.depth>p.width?2.5:1)*inset]
+// Only the tips of Quad hedges get extra give. Keep the side inset,
+// visible foliage, ramp and stone dimensions unchanged.
+export const quadTip=.18
+export function core(p){
+  if(p.stair)return [p.width,p.depth]
+  const tip=p.lightweight?quadTip:.1
+  return [p.width-2*(p.width>p.depth?tip:.04),p.depth-2*(p.depth>p.width?tip:.04)]
 }
 
 // Work in the neighbor's frame, including after an arbitrary rotation.
@@ -77,10 +79,11 @@ export function physics(world){
   const box=(x,z,w,d,opts)=>Bodies.rectangle(x*scale,z*scale,w*scale,d*scale,{slop:.01,...opts})
   // The island perimeter must also contain the foliage, even at a diagonal.
   const hedgeBit=1<<8, rimBit=1<<9
+  const rimOffset=pieces.some(p=>p.lightweight)?1-Math.hypot(quadTip,.04):.89
   for(const sign of [-1,1]){
     const rim={isStatic:true,collisionFilter:{category:rimBit,mask:hedgeBit,group:0}}
-    add(box(sign*(limit+.89),0,2,26,rim))
-    add(box(0,sign*(limit+.89),26,2,rim))
+    add(box(sign*(limit+rimOffset),0,2,26,rim))
+    add(box(0,sign*(limit+rimOffset),26,2,rim))
     add(box(sign*(limit+1),0,2,26,{isStatic:true}))
     add(box(0,sign*(limit+1),26,2,{isStatic:true}))
   }

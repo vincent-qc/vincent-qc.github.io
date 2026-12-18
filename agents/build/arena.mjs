@@ -5,7 +5,7 @@ import {placements,yawError,gardenPlacements} from './placement.mjs'
 import {candidate} from './layouts.mjs'
 import {steering} from './steering.mjs'
 import {create,north} from '../../little-worlds/fort.mjs'
-import {physics,local} from '../../little-worlds/physics.mjs'
+import {physics,local,core} from '../../little-worlds/physics.mjs'
 import {visible} from '../recurrent/env.mjs'
 import {rng} from '../game.mjs'
 
@@ -117,7 +117,8 @@ export function flood(w,cell=.5,lockedOnly=true){
     const fixed=p.lock===undefined
     const c=Math.cos(p.yaw),s=Math.sin(p.yaw)
     const dx=extent(p,1,0)+1.15,dz=extent(p,0,1)+1.15
-    const u=p.width/2-(fixed?0:.1),v=p.depth/2-(fixed?0:.04)
+    const [width,depth]=fixed?[p.width,p.depth]:core(p)
+    const u=width/2,v=depth/2
     const right=Math.min(n-1,(p.x+10+dx)/cell),bottom=Math.min(n-1,(p.z+10+dz)/cell)
     for(let j=Math.max(0,Math.ceil((p.z+10-dz)/cell));j<=bottom;j++){
       for(let i=Math.max(0,Math.ceil((p.x+10-dx)/cell));i<=right;i++){
@@ -203,18 +204,24 @@ export function match(seed,stage=6,learnLocks=false){
     }
     return rays?leaks/rays:1
   }
-  function joins(){
+  // Track exact joins separately from the gradual training reward.
+  // Restrict partial credit to locked hedges near the home garden.
+  function joins(gradual=false){
     const fixed=[...(w.stones??[]),...w.pieces.filter(p=>p.lock)]
     let connected=0
-    for(const p of fixed)if(p.lock)for(const sign of [-1,1]){
-      const end={x:p.x+sign*Math.cos(p.yaw)*p.width/2,z:p.z-sign*Math.sin(p.yaw)*p.width/2}
-      if(fixed.some(q=>q!==p&&local(q,end).gap<.045))connected++
+    for(const p of fixed)if(p.lock&&(!gradual||dist(p,center)<4.5)){
+      for(const sign of [-1,1]){
+        const end={x:p.x+sign*Math.cos(p.yaw)*p.width/2,z:p.z-sign*Math.sin(p.yaw)*p.width/2}
+        let gap=1.25
+        for(const q of fixed)if(q!==p)gap=Math.min(gap,local(q,end).gap)
+        connected+=gradual?(1-gap/1.25)**2:Number(gap<.045)
+      }
     }
     return connected
   }
   const potential=()=>{
     const f=flood(w)
-    return (f.closed?(tools?3:1):0)-2*exposure(f)+.38*joins()+f.length.reduce((s,d)=>s+Math.min(d,24)/96,0)
+    return (f.closed?(tools?3:1):0)-2*exposure(f)+.38*joins()+(tools ? .36*joins(true) : 0)+f.length.reduce((s,d)=>s+Math.min(d,24)/96,0)
   }
   const place=stage===11?gardenPlacements(center):placements(center,left,w.stones)
   const steer=steering(w,center)
