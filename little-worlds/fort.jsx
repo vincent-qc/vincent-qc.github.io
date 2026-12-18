@@ -107,7 +107,7 @@ function Arena({weights}){
       $('#joins').href=params.has('open')?'?agents':'?agents&open'
     }
     if(building){
-      $('#help').textContent='2 hiders · 1 seeker · search at 3×'
+      $('#help').textContent='2 hiders · 1 seeker · 30s search'
       $('#scene').setAttribute('aria-label','Two blue dragons building cover with movable hedges against one orange seeker')
       const picker=document.createElement('select')
       picker.id='layout'

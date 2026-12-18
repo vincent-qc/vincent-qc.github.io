@@ -83,21 +83,21 @@ export function planQuad(seed,act){
 
 export function builderRound(seed,weights,stage){
   const act=policy(weights),sim=match(seed,stage,act.learnLocks)
-  const {prep,end}=sim,seconds=prep/10
+  const {prep,end}=sim
   const plan=stage===11?planQuad(seed,act):null
   const pursue=pursuit(weights)
   const objects=w=>[...w.actors,...w.pieces,...(w.ramps??[])]
   const view=structuredClone(sim.w),src=objects(sim.w),dst=objects(view)
   const prev=src.map(x=>({...x}))
-  let finish=seconds+12
+  let finish=end/10+2
   function sample(time){
-    const frame=Math.min(end,time<=seconds?time*10:prep+30*(time-seconds))
+    const frame=Math.min(end,time*10)
     while(sim.t<Math.ceil(frame)){
       src.forEach((o,i)=>Object.assign(prev[i],o))
       if(sim.t<prep&&sim.t%period===0)sim.choose(plan?.[sim.t/period]??[0,1].map(i=>act(sim.observe(i))),act.team?priority(sim):0)
       if(sim.t>=prep&&(sim.t-prep)%30===0)sim.hunt.choose(pursue(sim.hunt.observe()))
       sim.step()
-      if(sim.found===2)finish=Math.min(finish,seconds+(sim.t-prep)/30+2)
+      if(sim.found===2)finish=Math.min(finish,sim.t/10+2)
     }
     const u=frame-sim.t+1
     dst.forEach((out,i)=>{

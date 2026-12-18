@@ -378,11 +378,11 @@ test('a first capture keeps playback running until the second capture or timeout
     const round=builderRound(seed,params,11)
     let first=null
     for(let tick=0;tick<=300;tick++){
-      const t=10+tick/30
+      const t=10+tick/10
       const status=round.sample(t)
       if(status.includes('1/2 found')){
         first??=t
-        assert.equal(round.duration,22)
+        assert.equal(round.duration,42)
         assert.equal(round.view.actors.filter(a=>a.found).length,1)
       }
       if(status.startsWith('Seeker wins')){
@@ -486,7 +486,7 @@ test('deployed construction policy uses seven decisions and a cover interval',as
       })
     }
     const round=builderRound(seed,params,11)
-    assert.equal(round.duration,27)
+    assert.equal(round.duration,47)
     assert.match(round.sample(14.9),/^Building/)
     assert.doesNotMatch(round.sample(15.1),/^Building/)
   }
