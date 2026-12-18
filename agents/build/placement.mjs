@@ -22,3 +22,17 @@ export function placements(center,actor,stones=[]){
     return available[rank]??available[0]
   }
 }
+
+// Prioritize the two faces exposed to the central walks. The inner hedge
+// extends through the corner and the front hedge butts into its long side.
+export function gardenPlacements(center){
+  const sign=Math.sign(center.x)
+  const inner=center.x-sign*3.02,front=center.z+1.92
+  return (p,pieces,reserved,rank)=>{
+    const side={x:inner,z:front+.475-p.width/2,yaw:Math.PI/2,slot:1}
+    const face={x:inner+sign*(.38+p.width/2),z:front,yaw:0,slot:0}
+    const available=[face,side].filter(s=>s.slot!==reserved?.slot&&
+      !pieces.some(q=>q.lock&&distance(q,s)<1.65))
+    return available[rank]??available[0]
+  }
+}

@@ -13,7 +13,7 @@ export function steering(w,center){
   const obstacles=[...buildings,...(w.stones??[]),...w.pieces]
   let vx=0,vz=0,target=null,angle=null,patrol=null
   return function steer(waypoint){
-    const candidates=[left,right].filter(b=>visible(w,a,b))
+    const candidates=[left,right].filter(b=>!b.found&&visible(w,a,b))
     if(!candidates.includes(target))target=candidates.sort((b,c)=>distance(a,b)-distance(a,c))[0]
     if(!waypoint&&!target){
       if(angle===null)angle=Math.atan2(a.x-center.x,a.z-center.z)

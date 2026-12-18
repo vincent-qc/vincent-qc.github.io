@@ -1,5 +1,6 @@
+import {search,shelter} from './search.mjs'
 import {quadLayout} from './quad.mjs'
-import {placements,yawError} from './placement.mjs'
+import {placements,yawError,gardenPlacements} from './placement.mjs'
 import {candidate} from './layouts.mjs'
 import {steering} from './steering.mjs'
 import {create,north} from '../../little-worlds/fort.mjs'
@@ -122,6 +123,12 @@ export function flood(w,cell=.5,lockedOnly=true){
       }
     }
   }
+  for(const a of w.actors)if(a.found){
+    const i=Math.round((a.x+10)/cell),j=Math.round((a.z+10)/cell),r=Math.ceil(2.3/cell)
+    for(let z=Math.max(0,j-r);z<=Math.min(n-1,j+r);z++)
+      for(let x=Math.max(0,i-r);x<=Math.min(n-1,i+r);x++)
+        if((x*cell-10-a.x)**2+(z*cell-10-a.z)**2<2.3**2)map[z*n+x]=-1
+  }
   function index(a){
     const i=Math.round((a.x+10)/cell),j=Math.round((a.z+10)/cell),at=j*n+i
     if(map[at]!==-1)return at
@@ -146,8 +153,10 @@ export function flood(w,cell=.5,lockedOnly=true){
   const targets=w.actors.slice(0,2).map(index)
   const closed=origin>=0&&targets.every(i=>i>=0&&map[i]===0)
   const length=targets.map(i=>i<0?0:map[i]?(map[i]-1)*cell:40)
-  const waypoint=()=>{
-    let at=targets[+(length[1]<length[0])]
+  const waypoint=goal=>{
+    let at=goal?index(goal):targets[+(length[1]<length[0])]
+    if(!goal&&w.actors[0].found)at=targets[1]
+    if(!goal&&w.actors[1].found)at=targets[0]
     if(at<0||!map[at])return null
     while(map[at]>4){
       const d=map[at]-1
@@ -169,14 +178,14 @@ export function match(seed,stage=6){
   const {w,center}=layout(seed,stage)
   const engine=physics(w),[left,right,seeker]=w.actors
   const blue=[left,right],task=[null,null]
-  const state={w,t:0,hidden:0,closed:false,locks:0,moved:0}
+  const state={w,found:0,dir:0,t:0,hidden:0,closed:false,locks:0,moved:0}
   // Sample plausible viewing positions reachable from outside. Only locked
   // pieces count for this shaping term so a loose wall cannot earn credit.
   function exposure(f){
     const barriers={stones:w.stones,pieces:w.pieces.filter(p=>p.lock)}
     let rays=0,leaks=0
-    for(let i=0;i<24;i++){
-      const angle=i*Math.PI/12
+    for(let i=0;i<48;i++){
+      const angle=i*Math.PI/24
       const eye={x:center.x+6.6*Math.cos(angle),z:center.z+6.6*Math.sin(angle),y:0}
       if(Math.max(Math.abs(eye.x),Math.abs(eye.z))>9.85||!f.accessible(eye))continue
       for(const a of blue)if(dist(eye,a)<=8.5){
@@ -186,13 +195,22 @@ export function match(seed,stage=6){
     }
     return rays?leaks/rays:1
   }
+  function joins(){
+    const fixed=[...(w.stones??[]),...w.pieces.filter(p=>p.lock)]
+    let connected=0
+    for(const p of fixed)if(p.lock)for(const sign of [-1,1]){
+      const end={x:p.x+sign*Math.cos(p.yaw)*p.width/2,z:p.z-sign*Math.sin(p.yaw)*p.width/2}
+      if(fixed.some(q=>q!==p&&local(q,end).gap<.045))connected++
+    }
+    return connected
+  }
   const potential=()=>{
     const f=flood(w)
-    return (f.closed?1:0)-.85*exposure(f)+f.length.reduce((s,d)=>s+Math.min(d,24)/96,0)
+    return (f.closed?1:0)-2*exposure(f)+.38*joins()+f.length.reduce((s,d)=>s+Math.min(d,24)/96,0)
   }
-  const place=placements(center,left,w.stones)
+  const place=stage===11?gardenPlacements(center):placements(center,left,w.stones)
   const steer=steering(w,center)
-  let prior=potential(),waypoint=null
+  let prior=potential()
   function observe(i){
     const a=blue[i],mate=blue[1-i],out=[]
     for(const p of w.pieces){
@@ -210,6 +228,7 @@ export function match(seed,stage=6){
     for(let i=0;i<2;i++){
       const id=actions[i],p=w.pieces[Math.floor(id/options)]
       if(blue[i].held)continue
+      if(stage===11&&state.t>=80){task[i]=null;continue}
       task[i]=null
       if(!p||p.lock||p.held)continue
       const d=unit(p,center),amount=Math.min(3,id%options)*1.5
@@ -224,6 +243,7 @@ export function match(seed,stage=6){
       if(!job||job.p.held||actions[i]%options<4)continue
       const goal=place(job.p,w.pieces,reserved,actions[i]%options-4)
       if(goal)job.goal=reserved=goal
+      else if(stage===11)task[i]=null
     }
   }
   function motor(a,target,speed){
@@ -233,9 +253,14 @@ export function match(seed,stage=6){
   }
   function builder(a,i){
     const job=task[i]
+    if(!job&&stage===11&&state.t>=80)return hide(a)
     if(!job)return motor(a,{x:center.x+(i?1.4:-1.4),z:center.z},3.7)
     const {p,goal,start,amount}=job
     const error=goal.yaw===undefined?0:yawError(goal.yaw,p.yaw)
+    if(stage===11&&!a.held&&state.t>prep-18&&dist(a,p)>3.5){
+      task[i]=null
+      return motor(a,{x:center.x+(i?1.26:-1.26),z:center.z},4.5)
+    }
     const ready=engine.nearest(a)===p
     if(ready&&!a.held&&amount)engine.action(a,'grab')
     // Give a long carry one extra decision period before committing the lock.
@@ -243,7 +268,7 @@ export function match(seed,stage=6){
     const extend=goal.yaw!==undefined&&a.held&&state.t-job.since<period&&
       state.t<prep-1&&(dist(p,goal)>.85||Math.abs(error)>.32)
     if(ready&&(!amount||arrived||(state.t%period===period-1&&!extend))){
-      if(engine.action(a,'lock')==='Locked'){
+      if(engine.action(a,'lock',goal)==='Locked'){
         state.locks++
         if(dist(p,start)>.65)state.moved++
       }
@@ -255,45 +280,43 @@ export function match(seed,stage=6){
     if(Math.abs(error)>.08)cmd.turn=Math.sign(error)
     return cmd
   }
-  let climbing=false
-  function openingClimb(){
-    const ramp=w.ramps?.[0]
-    if(!ramp||state.t>=prep+30||ramp.held||Math.abs(ramp.yaw)>.1)return null
-    const lip={x:ramp.x,z:ramp.z-ramp.depth/2}
-    const landing=[...w.stones,...w.pieces].some(p=>local(p,lip).gap<.06)
-    if(!landing||seeker.z<ramp.z-3.25)return null
-    const foot={x:ramp.x,z:ramp.z+ramp.depth/2}
-    if(dist(seeker,foot)<.18)climbing=true
-    return climbing?{x:0,z:-4.4}:motor(seeker,foot,5)
+  const cover=[]
+  function hide(a){
+    if(!cover[a.id]||state.t%6===0)cover[a.id]=shelter(w,center,a)
+    return motor(a,cover[a.id],3.9)
   }
+  const hunt=search(w,engine,motor,steer)
   function step(){
     const inputs={}
     if(state.t<prep){
       for(let i=0;i<2;i++)inputs[i]=builder(blue[i],i)
-    }else{
-      if(state.t%5===0)waypoint=flood(w).waypoint()
-      inputs[2]=openingClimb()??steer(waypoint)
-      for(const a of blue){
-        const away=unit(seeker,a)
-        inputs[a.id]=visible(w,a,seeker)?{x:away.x*4.6,z:away.z*4.6}:{}
-      }
+    }else if(state.found<2){
+      if(stage===11)for(const a of blue)if(!a.found)inputs[a.id]=hide(a)
+      inputs[2]=hunt.move(state.t,()=>flood(w))
     }
-    engine.step(.1,inputs)
+    if(state.found<2)engine.step(.1,inputs)
     state.t++
     if(state.t===prep)state.closed=flood(w).closed
-    if(state.t>prep)state.hidden+=blue.filter(a=>!visible(w,a,seeker)).length/2
+    if(state.t>prep){
+      if(state.found<2&&hunt.detect())state.found++
+      state.hidden+=(2-state.found)/2
+    }
   }
-  function advance(actions,weight){
+  function build(actions,weight){
     choose(actions)
     for(let j=0;j<period;j++)step()
     const next=potential()
-    let reward=weight*(next-prior)
+    const reward=weight*(next-prior)
     prior=next
+    return reward
+  }
+  function advance(actions,weight){
+    let reward=build(actions,weight)
     if(state.t===prep){
       while(state.t<end)step()
       reward+=state.hidden/(end-prep)
     }
     return reward
   }
-  return Object.assign(state,{step,advance,observe,choose,exposure})
+  return Object.assign(state,{step,advance,observe,choose,exposure,hunt,joins,build})
 }

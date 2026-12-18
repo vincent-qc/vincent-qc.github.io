@@ -34,13 +34,13 @@ function joins(p,pieces){
     if(p===q||q.stair||q.held)continue
     const turns=Math.round((p.yaw-q.yaw)/quarter)
     const yaw=q.yaw+turns*quarter
-    if(Math.abs(yaw-p.yaw)>Math.PI/24)continue
+    if(Math.abs(yaw-p.yaw)>Math.PI/(p.lightweight?14:24))continue
     const {x,z}=local(q,p)
     const w=turns%2?p.depth:p.width,d=turns%2?p.width:p.depth
     const c=Math.cos(q.yaw),s=Math.sin(q.yaw)
     function offer(u,v){
       const distance=Math.hypot(x-u,z-v)
-      if(distance>.36)return
+      if(distance>(p.lightweight ? .68 : .36))return
       options.push({x:q.x+u*c+v*s,z:q.z-u*s+v*c,yaw,distance})
     }
     for(const axis of [0,1]){
@@ -48,7 +48,7 @@ function joins(p,pieces){
         [z,x,d,w,q.depth,q.width]:[x,z,w,d,q.width,q.depth]
       if(span<thickness&&other<breadth)continue
       const straight=span>thickness&&other>breadth
-      const reach=(span+other)/2-(straight ? .15 : .11)
+      const reach=(span+other)/2-(q.fixed ? .035 : straight ? .15 : .11)
       const offset=Math.abs(breadth-thickness)/2
       const edge=Math.sign(across)*offset
       const cross=straight?0:Math.abs(across-edge)<.25?edge:clamp(across,offset)
@@ -101,10 +101,15 @@ export function physics(world){
     Body.setMass(b,4);Body.setInertia(b,Infinity)
     bodies.set(a,b);add(b)
   }
-  function align(p){
+  function align(p,goal){
     if(p.stair||p.fixed||p.lock)return false
     const b=bodies.get(p)
-    for(const pose of joins(p,world.pieces)){
+    const poses=joins(p,p.lightweight?[...world.pieces,...(world.stones??[])]:world.pieces)
+    if(goal?.slot!==undefined&&Math.hypot(p.x-goal.x,p.z-goal.z)<.75){
+      const yaw=goal.yaw+Math.round((p.yaw-goal.yaw)/Math.PI)*Math.PI
+      if(Math.abs(yaw-p.yaw)<.26)poses.unshift({...goal,yaw})
+    }
+    for(const pose of poses){
       const probe=box(pose.x,pose.z,...core(p),{angle:-pose.yaw})
       if(probe.vertices.some(v=>Math.max(Math.abs(v.x),Math.abs(v.y))>(limit-.11)*scale))continue
       // Reject a join that would displace a dragon or any other solid.
@@ -118,14 +123,14 @@ export function physics(world){
     }
     return false
   }
-  function release(a){
+  function release(a,goal){
     if(!a.held)return
     Composite.remove(engine.world,grips.get(a))
     grips.delete(a)
     const p=a.held
     bodies.get(p).frictionAir=freeDrag
     p.held=null;a.held=null
-    return align(p)
+    return align(p,goal)
   }
   function nearest(a){
     return a.held??pieces.filter(p=>!p.fixed&&local(p,a).gap<=1.45)
@@ -134,9 +139,9 @@ export function physics(world){
   function legal(a){
     const p=nearest(a),free=p&&!p.lock&&!p.held
     return [true,!!(free&&a.y<=.05&&!world.actors.some(o=>local(p,o).gap===0)),
-      !!a.held,!!(free||a.held),!!p&&p.lock===a.team]
+      !!a.held,!!(free||a.held)&&!p.wedge,!!p&&p.lock===a.team]
   }
-  function action(a,key){
+  function action(a,key,goal){
     if(key==='grab'&&a.held)return release(a)?'Aligned':'Released'
     const p=nearest(a)
     if(!p)return 'Move closer to a hedge or stairs'
@@ -144,8 +149,9 @@ export function physics(world){
     if(p.held&&p.held!==a)return 'Already held'
     const b=bodies.get(p)
     if(key==='lock'){
-      if(a.held)release(a)
-      else if(!p.lock)align(p)
+      if(p.wedge)return 'Ramps cannot lock'
+      if(a.held)release(a,goal)
+      else if(!p.lock)align(p,goal)
       p.lock=p.lock?null:a.team
       Body.setVelocity(b,{x:0,y:0});Body.setAngularVelocity(b,0)
       Body.setStatic(b,!!p.lock)
@@ -168,8 +174,19 @@ export function physics(world){
     a.held=p;p.held=a
     return 'Holding'
   }
+  function freeze(a){
+    if(a.found)return
+    if(a.held)release(a)
+    const body=bodies.get(a)
+    Body.setVelocity(body,{x:0,y:0})
+    Body.setAngularVelocity(body,0)
+    Body.setStatic(body,true)
+    a.found=true
+    a.speed=0
+  }
   function advance(inputs){
     for(const a of world.actors){
+      if(a.found)continue
       const cmd=inputs[a.id]??{}, b=bodies.get(a)
       const x=cmd.x||0,z=cmd.z||0
       const k=scale/60/Math.max(1,Math.hypot(x,z)/5.4)
@@ -207,6 +224,7 @@ export function physics(world){
     }
     Engine.update(engine,1000*tick)
     for(const [o,b] of bodies){
+      if(o.found)continue
       const x=b.position.x/scale,z=b.position.y/scale
       if(o.team){
         o.speed=Math.hypot(x-o.x,z-o.z)/tick
@@ -215,6 +233,7 @@ export function physics(world){
       o.x=x;o.z=z
     }
     for(const a of world.actors){
+      if(a.found)continue
       if(a.held){
         const arm=grips.get(a).pointA
         a.heading=Math.atan2(arm.x,arm.y)
@@ -233,5 +252,5 @@ export function physics(world){
     remaining+=dt
     while(remaining>=tick-1e-10){advance(inputs);remaining-=tick}
   }
-  return {action,step,release,nearest,legal}
+  return {action,step,release,nearest,legal,freeze}
 }
