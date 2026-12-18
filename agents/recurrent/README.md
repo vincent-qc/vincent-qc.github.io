@@ -1,6 +1,6 @@
 # Recurrent physics agents
 
-Open layouts now use a separate [open-only PPO policy](OPEN.md). The results below describe the fort model and its original open-play baseline.
+Open layouts now use a separate [demonstration-trained PPO policy](BOOTSTRAP.md). The results below describe the fort model and its original open-play baseline.
 
 [Watch a fort](http://127.0.0.1:5188/?agents=779) or [try open layouts](http://127.0.0.1:5188/?agents=115&open&previous). The browser runs both policies with independent hidden states for each dragon. The fort viewer accelerates the quiet parts of preparation and the last seven seconds of search, preserving every physics and policy step. Open play runs at normal speed.
 

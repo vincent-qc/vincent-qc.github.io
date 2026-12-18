@@ -39,3 +39,27 @@ test('live policy moves both teams in the second half and replays deterministica
   }
   assert.deepEqual(run(30),run(90))
 })
+
+test('confinement cost begins after six decisions and excludes waiting seekers',()=>{
+  const env=arena(118,true)
+  for(let i=0;i<5;i++)assert.equal(env.advance(idle).rewards[0],-.012)
+  const r=env.advance(idle).rewards
+  assert.ok(Math.abs(r[0]+.132)<1e-8)
+  assert.equal(r[2],0)
+})
+test('bootstrapped replay leaves the old corner trap and reproduces the result',()=>{
+  const model=Uint8Array.from(readFileSync(new URL('./bootstrap.bin',import.meta.url))).buffer
+  const run=fps=>{
+    const match=openRound(118,model)
+    let corner=0,status
+    for(let i=1;i<=18*fps;i++){
+      status=match.sample(i/fps)
+      if(i>6*fps)for(const a of match.view.actors.slice(0,2)){
+        if(Math.min(Math.abs(a.x),Math.abs(a.z))>7.5)corner++
+      }
+    }
+    assert.ok(corner/(24*fps)<.2)
+    return [status,match.view]
+  }
+  assert.deepEqual(run(30),run(90))
+})

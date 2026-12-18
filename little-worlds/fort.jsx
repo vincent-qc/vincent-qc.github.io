@@ -32,7 +32,8 @@ const liveScale=.98
 const trained=query.has('agents')&&!query.has('first')&&!query.has('linear')
 const openPolicy=trained&&query.has('open')&&!query.has('previous')
 function LearnedArena(){
-  const weights=useLoader(T.FileLoader,openPolicy?'open.bin':'actors.bin',loader=>loader.setResponseType('arraybuffer'))
+  const file=openPolicy?(query.has('scratch')?'open.bin':'bootstrap.bin'):'actors.bin'
+  const weights=useLoader(T.FileLoader,file,loader=>loader.setResponseType('arraybuffer'))
   return <Arena weights={weights}/>
 }
 function Arena({weights}){

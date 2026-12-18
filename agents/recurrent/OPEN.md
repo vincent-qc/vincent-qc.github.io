@@ -1,6 +1,6 @@
-# Open-only policy
+# Open-only policy trained from scratch
 
-[Watch seed 118](http://127.0.0.1:5188/?agents=118&open) or [compare its previous policy](http://127.0.0.1:5188/?agents=118&open&previous). The fort and open layouts use separate weights. The browser samples the open policy with seeded randomness so Replay repeats the match.
+[Watch seed 118](http://127.0.0.1:5188/?agents=118&open&scratch) or [compare its previous policy](http://127.0.0.1:5188/?agents=118&open&previous). The fort and open layouts use separate weights. The browser samples the open policy with seeded randomness so Replay repeats the match.
 
 Training starts from scratch on randomized open maps. There is no demonstration loss. Each team shares a 16-unit GRU with a separate memory for each dragon. It scores nine moves from local clearance, recent motion, unvisited cells, teammate spacing and visible or recently seen opponents. There are also interaction and turning heads. The initial movement bias favors momentum and clear paths equally for both teams. The open policy samples actions at temperature 1. The previous model used greedy actions. This comparison covers the whole change and cannot isolate the effect of a single penalty.
 
