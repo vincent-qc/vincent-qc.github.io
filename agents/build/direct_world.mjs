@@ -22,16 +22,38 @@ function slit(w,n){
   Object.assign(w.actors[2],pos(n%2?6:-6,5),{heading:theta+Math.PI})
 }
 
-export function game(seed,benchmark){
+// Always update both memories, even if the first seeker has a sighting.
+export function teamSight(hunts){
+  let visible=false
+  for(const h of hunts)if(h.detect(true))visible=true
+  return visible
+}
+
+export function game(seed,benchmark,duo=false){
   const {w,center}=layout(seed,11)
   if(benchmark)slit(w,seed)
+  if(duo){
+    w.actors[2].x=-1.75
+    w.actors.push({...w.actors[2],id:3,x:1.75})
+  }
   const engine=physics(w),seek=w.actors[2]
   if(w.pieces.some(p=>!(p.width>0&&p.depth>0)))throw Error("Missing physics dimensions")
   const motor=(a,p,v)=>{
     const x=p.x-a.x,z=p.z-a.z,k=Math.min(9,v/(Math.hypot(x,z)||1))
     return {x:x*k,z:z*k}
   }
-  const hunt=search(w,engine,motor,steering(w,center))
+  // Give each planner its own route origin while sharing all physical bodies.
+  const maps=w.actors.slice(2).map(a=>({...w,actors:[w.actors[0],w.actors[1],a]}))
+  const hunts=maps.map(map=>search(map,engine,motor,steering(map,center)))
+  const hunt=hunts[0]
+  let modes=[-1,-1]
+  function channel(){
+    if(!duo)return []
+    const peer=w.actors[3]
+    const coverage=Math.min(1,Math.hypot(seek.x-peer.x,seek.z-peer.z)/7)*
+      (.75-.25*Math.cos(seek.heading-peer.heading))
+    return [...hunts[1].observe(),...modes,coverage]
+  }
   let t=benchmark?150:0,previous=[[0,0,0,0],[0,0,0,0]]
   const objects=[...w.pieces,...w.stones,...w.ramps]
   function observe(i){
@@ -74,13 +96,16 @@ export function game(seed,benchmark){
       }
       previous=actions
     }
-    if(mode!=null)hunt.choose(mode)
+    if(mode!=null){
+      modes=Array.isArray(mode)?mode:[mode,-1]
+      hunts.forEach((h,i)=>h.choose(modes[i]))
+    }
     return grabs
   }
   const sim={w,prep:150,end:450,get t(){return t},visible:false,control,step(){
-    if(t>=150)inputs[2]=hunt.move(t,()=>flood(w))
+    if(t>=150)hunts.forEach((h,i)=>{inputs[2+i]=h.move(t,()=>flood(maps[i]))})
     engine.step(.1,inputs)
-    sim.visible=t>=150&&hunt.detect(true)
+    sim.visible=t>=150&&teamSight(hunts)
     t++
   }}
   function run(actions,mode){
@@ -90,8 +115,8 @@ export function game(seed,benchmark){
       sim.step()
       seen+=+sim.visible
     }
-    return [seen,grabs,joins()-before,+(t===150&&flood(w,.2).closed),...hunt.observe(),
-      ...(!benchmark&&t<450?[...observe(0),...observe(1)]:[])]
+    return [seen,grabs,joins()-before,+(t===150&&maps.every(map=>flood(map,.2).closed)),...hunt.observe(),
+      ...(!benchmark&&t<450?[...observe(0),...observe(1)]:duo?Array(298).fill(0):[]),...channel()]
   }
-  return {sim,run,initial:()=>[0,0,0,0,...hunt.observe(),...(!benchmark?[...observe(0),...observe(1)]:[])]}
+  return {sim,run,initial:()=>[0,0,0,0,...hunt.observe(),...(!benchmark?[...observe(0),...observe(1)]:[]),...channel()]}
 }

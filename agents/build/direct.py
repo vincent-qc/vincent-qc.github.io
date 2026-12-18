@@ -6,6 +6,7 @@ from torch.distributions import Normal,Categorical
 
 N=80
 class Pool:
+    stride=318
     def __init__(self):
         self.ps=[subprocess.Popen(['node','direct_worker.mjs'],cwd=ROOT,stdin=subprocess.PIPE,stdout=subprocess.PIPE) for _ in range(8)]
     def run(self,**args):
@@ -14,8 +15,8 @@ class Pool:
             req={k:v[i*n:(i+1)*n] if isinstance(v,list) else v for k,v in args.items()}
             p.stdin.write((json.dumps(req,allow_nan=False)+'\n').encode())
             p.stdin.flush()
-        raw=b''.join(p.stdout.read(n*318*4) for p in self.ps)
-        return torch.from_numpy(np.frombuffer(raw,dtype=np.float32).copy()).reshape(N,318)
+        raw=b''.join(p.stdout.read(n*self.stride*4) for p in self.ps)
+        return torch.from_numpy(np.frombuffer(raw,dtype=np.float32).copy()).reshape(N,self.stride)
     def close(self):
         for p in self.ps:p.stdin.close()
         for p in self.ps:p.wait()
