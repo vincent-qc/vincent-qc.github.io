@@ -227,28 +227,34 @@ export function match(seed,stage=6){
     }
     return out
   }
-  // Four radial pulls plus two ranked placements on vacant sides.
-  // Reserve simultaneous targets only after resolving piece conflicts.
-  function choose(actions){
-    for(let i=0;i<2;i++){
-      const id=actions[i],p=w.pieces[Math.floor(id/options)]
-      if(blue[i].held)continue
-      if(stage===11&&state.t>=80){task[i]=null;continue}
-      task[i]=null
-      if(!p||p.lock||p.held)continue
-      const d=unit(p,center),amount=Math.min(3,id%options)*1.5
-      task[i]={p,goal:{x:p.x+d.x*amount,z:p.z+d.z*amount},start:{x:p.x,z:p.z},amount,since:state.t}
-    }
+  function proposal(i,id){
+    if(blue[i].held)return task[i]
+    if(stage===11&&state.t>=80)return null
+    const p=w.pieces[Math.floor(id/options)]
+    if(!p||p.lock||p.held)return null
+    const d=unit(p,center),amount=Math.min(3,id%options)*1.5
+    return {p,goal:{x:p.x+d.x*amount,z:p.z+d.z*amount},start:{x:p.x,z:p.z},amount,since:state.t}
+  }
+  function resolve(job,id,reserved){
+    if(!job||job.p.held||id%options<4)return job
+    const goal=place(job.p,w.pieces,reserved,id%options-4)
+    if(goal)job.goal=goal
+    else if(stage===11)return null
+    return job
+  }
+  function intent(i,id){
+    return resolve(proposal(i,id),id,blue[1-i].held?task[1-i]?.goal:null)
+  }
+  function choose(actions,first=0){
+    for(let i=0;i<2;i++)task[i]=proposal(i,actions[i])
     if(task[0]&&task[0].p===task[1]?.p){
       const p=task[0].p
       task[dist(left,p)>dist(right,p)?0:1]=null
     }
     let reserved=task.find(job=>job?.p.held)?.goal
-    for(const [i,job] of task.entries()){
-      if(!job||job.p.held||actions[i]%options<4)continue
-      const goal=place(job.p,w.pieces,reserved,actions[i]%options-4)
-      if(goal)job.goal=reserved=goal
-      else if(stage===11)task[i]=null
+    for(const i of [first,1-first]){
+      task[i]=resolve(task[i],actions[i],reserved)
+      if(task[i]?.goal.slot!==undefined||task[i]?.goal.yaw!==undefined)reserved=task[i].goal
     }
   }
   function motor(a,target,speed){
@@ -307,8 +313,8 @@ export function match(seed,stage=6){
       state.hidden+=(2-state.found)/2
     }
   }
-  function build(actions,weight){
-    choose(actions)
+  function build(actions,weight,first=0){
+    choose(actions,first)
     for(let j=0;j<period;j++)step()
     const next=potential()
     const reward=weight*(next-prior)
@@ -323,5 +329,5 @@ export function match(seed,stage=6){
     }
     return reward
   }
-  return Object.assign(state,{step,advance,observe,choose,exposure,hunt,joins,build})
+  return Object.assign(state,{step,advance,center,intent,observe,choose,exposure,hunt,joins,build})
 }

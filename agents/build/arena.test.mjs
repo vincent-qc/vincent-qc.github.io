@@ -394,3 +394,32 @@ test('a first capture keeps playback running until the second capture or timeout
   }
   assert.fail('No sustained two-target pursuit observed')
 })
+
+test('Quad teammate sees the proposed hedge and placement before either dragon moves',async()=>{
+  const {teamView,teamDim,priority}=await import('./team.mjs')
+  const g=match(6,11)
+  const before=structuredClone(g.w)
+  const x=teamView(g,1,4),goal=g.intent(0,4).goal
+  assert.equal(x.length,teamDim*g.w.pieces.length)
+  assert.equal(x[10],1)
+  assert.equal(x[25],1)
+  assert.equal(x[26],(goal.x-g.w.actors[1].x)/10)
+  assert.equal(x[27],(goal.z-g.w.actors[1].z)/10)
+  assert.equal(x[28],Math.cos(2*goal.yaw))
+  assert.equal(x[teamDim+10],0)
+  assert.deepEqual(g.w,before)
+  assert.equal(priority(g),0)
+  g.build([42,42],0)
+  assert.equal(priority(g),1)
+})
+
+test('coordinated Quad plans never assign two hiders the same piece',async()=>{
+  const {planQuad}=await import('./policy.mjs')
+  const act=policy(JSON.parse(readFileSync(new URL('./team.json',import.meta.url))))
+  assert.ok(act.team)
+  for(let seed=1;seed<=12;seed++){
+    const plan=planQuad(seed,act)
+    for(const [a,b] of plan)if(a!==42&&b!==42)assert.notEqual(Math.floor(a/6),Math.floor(b/6))
+    assert.deepEqual(plan.at(-1),[42,42])
+  }
+})

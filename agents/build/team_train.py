@@ -1,0 +1,76 @@
+"""Balanced construction imitation followed by shared-reward PPO."""
+from train import ROOT, N, WORKERS, torch, nn, np, json, subprocess, Pool
+from quad_train import Builders, update
+
+DIM=30
+class TeamWorlds(Pool):
+    def __init__(self):
+        self.ps=[subprocess.Popen(['node','team_worker.mjs'],cwd=ROOT,stdin=subprocess.PIPE,stdout=subprocess.PIPE) for _ in range(WORKERS)]
+    def run(self,**kw):
+        n=N//WORKERS
+        for i,p in enumerate(self.ps):
+            req={k:v[i*n:(i+1)*n] for k,v in kw.items()}
+            p.stdin.write((json.dumps(req)+'\n').encode())
+            p.stdin.flush()
+        stride=1+7*DIM
+        buf=b''.join(p.stdout.read(stride*4*n) for p in self.ps)
+        data=torch.from_numpy(np.frombuffer(buf,dtype=np.float32).copy()).view(N,stride)
+        return data[:,1:].reshape(N,7,DIM),data[:,0]
+
+def train(pool):
+    net=Builders(True)
+    net.emb=nn.Linear(DIM,24)
+    prior=json.loads((ROOT/'fountain.json').read_text())
+    state={k:torch.tensor(v) for k,v in prior.items() if not k.startswith('hunt.')}
+    state['emb.weight']=nn.functional.pad(state['emb.weight'],(0,DIM-16))
+    net.load_state_dict(state,strict=False)
+    def save(j):
+        out={**prior,**{k:v.tolist() for k,v in net.state_dict().items() if not k.startswith('value')}}
+        (ROOT/f'snap-team-{j}.json').write_text(json.dumps(out,separators=(',',':')))
+    demos=[json.loads(line) for line in (ROOT/'snap-team-demos.json').open()]
+    assert len(demos)==1512
+    rows=[(x,a,1+2*d['closed']+min(2,d['joins'])) for d in demos for x,a in d['rows']]
+    print('plans, closed, decisions',len(demos),sum(d['closed'] for d in demos),len(rows),flush=True)
+    x=torch.zeros(len(rows),7,DIM)
+    x[:,:,10]=2
+    for i,(obs,_,_) in enumerate(rows):
+        x[i,:len(obs)//DIM]=torch.tensor(obs).reshape(-1,DIM)
+    ids=torch.tensor([r[1] for r in rows])
+    weights=torch.tensor([r[2] for r in rows],dtype=torch.float32)
+    opt=torch.optim.Adam(net.parameters(),lr=.002)
+    for epoch in range(16):
+        for idx in torch.randperm(len(rows)).split(256):
+            loss=nn.functional.cross_entropy(net(x[idx])[0],ids[idx],reduction='none')
+            opt.zero_grad()
+            (loss*weights[idx]).mean().backward()
+            opt.step()
+        print('bc',epoch+1,loss.mean().item(),flush=True)
+    save(0)
+    opt=torch.optim.Adam(net.parameters(),lr=.00065)
+    for j in range(60):
+        obs,_=pool.run(reset=list(range(2400000+j*N,2400000+(j+1)*N)))
+        history=[]
+        with torch.no_grad():
+            for t in range(4):
+                decisions=[]
+                for seat in range(2):
+                    logits,v=net(obs)
+                    dist=torch.distributions.Categorical(logits=logits)
+                    a=dist.sample()
+                    decisions.append((obs,a,dist.log_prob(a),v))
+                    if not seat:
+                        first=a.tolist()
+                        obs,_=pool.run(first=first)
+                    else:
+                        obs,r=pool.run(first=first,second=a.tolist())
+                # Swap back to dragon order so each value follows the same actor.
+                pair=[torch.stack(z,dim=1) for z in zip(*decisions[::1 if t%2==0 else -1])]
+                history.append((*pair,r[:,None].expand(-1,2),torch.ones_like(pair[-1])))
+        update(net,opt,history)
+        print('ppo',j+1,sum(h[4] for h in history).mean().item(),flush=True)
+        if (j+1)%10==0:save(j+1)
+
+if __name__=='__main__':
+    pool=TeamWorlds()
+    try:train(pool)
+    finally:pool.close()

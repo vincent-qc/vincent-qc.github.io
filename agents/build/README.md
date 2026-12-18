@@ -6,7 +6,25 @@
 
 During the ten-second setup the blue dragons select hedge jobs. The last two seconds are for finishing carries and taking cover. The orange dragon has thirty seconds to spot both hiders. A single clear sighting within 8.5 units counts. A found dragon lies down and becomes a static solid body. The remaining dragon can still seek cover. Finding both ends the round early. The viewer shows the search at triple speed.
 
-### Training
+### Coordinated Quad team
+
+[Watch the coordinated team](http://127.0.0.1:5188/?build=1850061&layout=quad) or append `&solo` for the previous checkpoint. Every two seconds the first hider proposes a job. The other observes its hedge, destination and orientation before choosing from the remaining pieces. Both then move together. Priority alternates. Eight wall flags describe the fixed geometry and another flag identifies the fountain.
+
+Run from agents/build with the previous fountain.json as the fixed seeker and starting policy.
+
+```sh
+python team_demos.py
+python team_train.py
+python team_select.py
+node quad_eval.mjs team fountain 1850000 192 plan
+node quad_eval.mjs fountain fountain 1850000 192 plan
+```
+
+The teacher searches ten physics rollouts per seed, retaining the highest scoring build. Two seeds per discrete configuration cover 756 combinations of quadrant types, start side and fountain. Continuous lengths follow the generator. Of 1,512 demonstrations, 199 blocked both ground routes. Imitation weights successful closures and joins more heavily. PPO then trains both hiders with a shared reward for 60 batches of 96 rounds. Selection scores seven checkpoints on 96 separate layouts. The viewer still samples four builds, giving closure and joins more weight for the new team.
+
+On 192 test layouts, the coordinated version blocked both routes 30 times versus 17 previously. Mean joined endpoints fell from 0.54 to 0.48 and hider wins went from 11 to 10. A blocked route does not prevent a sighting through a gap or a ramp breach.
+
+### Previous Quad training
 
 The hiders share an attention policy over padded, masked hedge observations. Both actors start from quad.json. The hiders first imitate 7,742 decisions from 1,152 layouts. The teacher chooses among four simulated construction plans per layout, scored at release. Both teams then train jointly with PPO. The seeker chooses pursuit, one of four flanks, or ramp use every three simulated seconds. It has access to relative positions of unseen targets. Route planning, collision handling, grasping, close-range alignment, ramp handling and taking cover use programmed controllers. The learned actions select these skills. Ramp use is optional. After the first capture, the seeker immediately clears the old route and targets the remaining hider. It checks up to 32 reachable viewpoints for a clear line of sight and temporarily avoids a failed approach when it stops making progress. The second capture earns an extra reward. The original 30-second search clock continues.
 

@@ -1,3 +1,4 @@
+import {priority,teamActions} from './team.mjs'
 import {policy,pursuit,planQuad} from './policy.mjs'
 import {match,flood} from './arena.mjs'
 import {readFileSync} from 'node:fs'
@@ -11,7 +12,7 @@ for(let i=0;i<+n;i++){
   const plan=mode==='plan'?planQuad(seed,build):null
   const latency=performance.now()-start
   for(let t=0;t<100;t++){
-    if(t%20===0)g.choose(plan?.[t/20]??[0,1].map(id=>build(g.observe(id))))
+    if(t%20===0)g.choose(plan?.[t/20]??(build.team?teamActions(g,build):[0,1].map(id=>build(g.observe(id)))),build.team?priority(g):0)
     g.step()
   }
   const f=flood(g.w,.2),leak=g.exposure(f),joins=g.joins()

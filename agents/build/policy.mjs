@@ -1,5 +1,6 @@
+import {teamDim,priority,teamActions} from './team.mjs'
 import {rng} from '../game.mjs'
-import {match,flood,dim,options,period,prep,end} from './arena.mjs'
+import {match,flood,options,period,prep,end} from './arena.mjs'
 import {affine} from '../recurrent/inference.mjs'
 
 export function policy(weights){
@@ -10,7 +11,8 @@ export function policy(weights){
   }
   const emb=layer('emb'),query=layer('q'),key=layer('k'),fc=layer('fc'),head=layer('head'),wait=layer('wait')
   const count=weights["head.bias"].length
-  return (obs,random)=>{
+  const dim=weights['emb.weight'][0].length
+  const act=(obs,random)=>{
     const rows=Array.from({length:obs.length/dim},(_,i)=>emb(obs.slice(i*dim,(i+1)*dim)).map(Math.tanh))
     const keys=rows.map(key),mean=new Float32Array(24),scores=[]
     rows.forEach((e,i)=>{
@@ -32,6 +34,8 @@ export function policy(weights){
     }
     return Math.floor(id/count)*options+id%count
   }
+  act.team=dim===teamDim
+  return act
 }
 
 export function pursuit(weights){
@@ -55,13 +59,13 @@ export function planQuad(seed,act){
   for(let i=0;i<4;i++){
     const g=match(seed,11),candidate=[]
     while(g.t<prep){
-      const actions=[0,1].map(id=>act(g.observe(id),i?random:null))
+      const actions=act.team?teamActions(g,act,i?random:null):[0,1].map(id=>act(g.observe(id),i?random:null))
       candidate.push(actions)
-      g.choose(actions)
+      g.choose(actions,act.team?priority(g):0)
       for(let j=0;j<period;j++)g.step()
     }
     const paths=flood(g.w,.2)
-    const score=Number(paths.closed)+.16*g.joins()-2*g.exposure(paths)
+    const score=(act.team?3:1)*Number(paths.closed)+(act.team ? .42 : .16)*g.joins()-2*g.exposure(paths)
     if(score>best){best=score;plan=candidate}
   }
   return plan
@@ -79,7 +83,7 @@ export function builderRound(seed,weights,stage){
     const frame=Math.min(end,time<=10?time*10:prep+30*(time-10))
     while(sim.t<Math.ceil(frame)){
       src.forEach((o,i)=>Object.assign(prev[i],o))
-      if(sim.t<prep&&sim.t%period===0)sim.choose(plan?.[sim.t/period]??[0,1].map(i=>act(sim.observe(i))))
+      if(sim.t<prep&&sim.t%period===0)sim.choose(plan?.[sim.t/period]??[0,1].map(i=>act(sim.observe(i))),act.team?priority(sim):0)
       if(sim.t>=prep&&(sim.t-prep)%30===0)sim.hunt.choose(pursue(sim.hunt.observe()))
       sim.step()
       if(sim.found===2)finish=Math.min(finish,10+(sim.t-prep)/30+2)
