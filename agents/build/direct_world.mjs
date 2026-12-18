@@ -30,13 +30,19 @@ export function teamSight(hunts){
   return visible
 }
 
-export function game(seed,benchmark,duo=false,pressure=false){
+export function game(seed,benchmark,duo=false,pressure=false,trio=false,asymmetric=trio){
+  const sees=(a,b)=>visible(w,a,b,asymmetric?6:8.5)
   const prep=pressure?250:150,end=prep+300
   const {w,center}=layout(seed,11)
   if(benchmark)slit(w,seed)
   if(duo){
     w.actors[2].x=-1.75
     w.actors.push({...w.actors[2],id:3,x:1.75})
+  }
+  if(trio){
+    w.actors[2].x=-2.8
+    w.actors[3].x=2.8
+    w.actors.push({...w.actors[2],id:4,x:0})
   }
   const engine=physics(w,pressure?1.15:1),seek=w.actors[2]
   if(w.pieces.some(p=>!(p.width>0&&p.depth>0)))throw Error("Missing physics dimensions")
@@ -46,25 +52,32 @@ export function game(seed,benchmark,duo=false,pressure=false){
   }
   // Give each planner its own route origin while sharing all physical bodies.
   const maps=w.actors.slice(2).map(a=>({...w,actors:[w.actors[0],w.actors[1],a]}))
-  const hunts=maps.map(map=>search(map,engine,motor,steering(map,center)))
+  const hunts=maps.map(map=>search(map,engine,motor,steering(map,center),asymmetric?10.5:8.5))
   const hunt=hunts[0]
   let modes=[-1,-1]
   function masks(){
-    return pressure?w.actors.slice(0,2).map(a=>+(duo&&visible(w,a,w.actors[3]))):[]
+    return pressure?w.actors.slice(0,2).map(a=>+(duo&&sees(a,w.actors[3]))):[]
   }
   function channel(){
     if(!duo)return []
-    const peer=w.actors[3]
-    const coverage=Math.min(1,Math.hypot(seek.x-peer.x,seek.z-peer.z)/7)*
-      (.75-.25*Math.cos(seek.heading-peer.heading))
-    return [...hunts[1].observe(),...modes,coverage]
+    const pair=(a,b)=>Math.min(1,Math.hypot(a.x-b.x,a.z-b.z)/7)*
+      (.75-.25*Math.cos(a.heading-b.heading))
+    const peer=w.actors[3],third=w.actors[4]
+    let coverage=pair(seek,peer)
+    if(trio)coverage=(coverage+pair(seek,third)+pair(peer,third))/3
+    return [...hunts[1].observe(),modes[0],modes[1],coverage]
+  }
+  function thirdChannel(){
+    if(!trio)return []
+    return [...hunts[2].observe(),modes[2]??-1,
+      ...w.actors.slice(0,2).map(a=>+sees(a,w.actors[4]))]
   }
   let t=benchmark?prep:0,previous=[[0,0,0,0],[0,0,0,0]]
   const objects=[...w.pieces,...w.stones,...w.ramps]
   function observe(i){
     const a=w.actors[i],b=w.actors[1-i],p=engine.nearest(a)
     const rel=q=>[(q.x-a.x)/10,(q.z-a.z)/10]
-    const row=[a.x/10,a.z/10,...rel(b),...(pressure&&!visible(w,a,seek)?[0,0]:rel(seek)),a.y/2,t/end,+(t>=prep),
+    const row=[a.x/10,a.z/10,...rel(b),...(pressure&&!sees(a,seek)?[0,0]:rel(seek)),a.y/2,t/end,+(t>=prep),
       +!!a.held,+!!b.held,+!!w.fountain,...previous[1-i],...engine.legal(a).map(Number)]
     for(const q of objects){
       row.push(...rel(q),Math.sin(q.yaw),Math.cos(q.yaw),q.width/5,
@@ -121,7 +134,7 @@ export function game(seed,benchmark,duo=false,pressure=false){
       seen+=+sim.visible
     }
     return [seen,grabs,joins()-before,+(t===prep&&maps.every(map=>flood(map,.2).closed)),...hunt.observe(),
-      ...(!benchmark&&t<end?[...observe(0),...observe(1)]:duo?Array(298).fill(0):[]),...channel(),...masks()]
+      ...(!benchmark&&t<end?[...observe(0),...observe(1)]:duo?Array(298).fill(0):[]),...channel(),...masks(),...thirdChannel()]
   }
-  return {sim,run,initial:()=>[0,0,0,0,...hunt.observe(),...(!benchmark?[...observe(0),...observe(1)]:[]),...channel(),...masks()]}
+  return {sim,run,initial:()=>[0,0,0,0,...hunt.observe(),...(!benchmark?[...observe(0),...observe(1)]:[]),...channel(),...masks(),...thirdChannel()]}
 }

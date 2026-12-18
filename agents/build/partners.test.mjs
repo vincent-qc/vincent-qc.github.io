@@ -57,3 +57,47 @@ test('speed scaling applies to seekers alone, including capped commands',async()
   assert.equal(fast[0],base[0])
   assert.ok(Math.abs(fast[1]/base[1]-1.15)<1e-6)
 })
+
+test('three seekers have separate poses, observations and previous actions',()=>{
+  const g=game(8012000,false,true,true,true)
+  const x=g.initial()
+  assert.equal(x.length,358)
+  assert.equal(g.sim.w.actors.length,5)
+  assert.deepEqual([x[4],x[318],x[339]].map(n=>Math.round(n*100)),[-28,28,0])
+  assert.deepEqual(x.slice(356),[0,0])
+  const y=g.run([[0,0,0,0],[0,0,0,0]],[1,3,6])
+  assert.deepEqual([y[334],y[335],y[355]],[1,3,6])
+  assert.ok(y[336]>=0&&y[336]<=1)
+  assert.ok(teamSight([false,false,true].map(hit=>({detect:()=>hit}))))
+})
+
+test('all mixed team sizes mask hiders beyond six units',()=>{
+  for(const n of [1,2,3]){
+    const g=game(8012000,false,n>=2,true,n===3,true)
+    const w=g.sim.w
+    w.stones=[];w.pieces=[]
+    Object.assign(w.actors[0],{x:0,z:0})
+    for(const a of w.actors.slice(2))Object.assign(a,{x:0,z:6.01})
+    const x=g.initial()
+    assert.deepEqual(x.slice(24,26),[0,0])
+    if(n>=2)assert.equal(x[337],0)
+    if(n===3)assert.equal(x[356],0)
+    for(const a of w.actors.slice(2))a.z=6
+    const y=g.initial()
+    assert.equal(y[25],.6)
+    if(n>=2)assert.equal(y[337],1)
+    if(n===3)assert.equal(y[356],1)
+  }
+})
+
+test('long range seekers see through open space only up to 10.5',async()=>{
+  const {search}=await import('./search.mjs')
+  const w={actors:[{x:0,z:5,y:0},{x:9,z:9,y:0},{x:0,z:-5,y:0,heading:0}],stones:[],pieces:[]}
+  const check=()=>search(w,{},null,null,10.5).detect(true)
+  assert.equal(check(),true)
+  w.stones.push({x:0,z:0,width:4,depth:1,yaw:0})
+  assert.equal(check(),false)
+  w.stones=[]
+  w.actors[0].z=5.51
+  assert.equal(check(),false)
+})

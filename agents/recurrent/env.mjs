@@ -5,8 +5,8 @@ import {rng,layout} from '../game.mjs'
 export const prep=60,horizon=180
 const distance=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z)
 const buildings=north.map(p=>({...p,width:p.w,depth:p.d,yaw:0}))
-export function visible(w,a,b){
-  if(distance(a,b)>8.5)return false
+export function visible(w,a,b,range=8.5){
+  if(distance(a,b)>range)return false
   for(const p of [...buildings,...(w.stones??[]),...w.pieces]){
     if(p.stair)continue
     const u=local(p,a),v=local(p,b)

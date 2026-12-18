@@ -3,17 +3,20 @@ from partners import ROOT,Hiders,Partners,MixedPool,N,play,torch
 import json
 import sys
 d=torch.load(ROOT/'league-runs/partners/preview.pt',weights_only=True)
-h,s=Hiders(),Partners()
+trios=d.get('trios',False)
+h,s=Hiders(trios),Partners(trios)
 h.load_state_dict(d['h'])
 s.load_state_dict(d['s'])
 pressure=d.get('pressure',False)
 pool=MixedPool()
-if pressure:pool.stride=339
+if pressure:pool.stride=358 if trios else 339
 class Recorder:
     def run(self,**kwargs):
         data=pool.run(**kwargs)
         if 'duos' in kwargs:
             for r,duo in zip(records,kwargs['duos']):r['duo']=duo
+        if kwargs.get('trios') is not None:
+            for r,trio in zip(records,kwargs['trios']):r['trio']=trio
         if 'actions' in kwargs:
             for i,r in enumerate(records):
                 r['commands'].append(kwargs['actions'][i])
@@ -24,9 +27,9 @@ class Recorder:
         return data
 base=9600000
 records=[dict(pressure=pressure,seed=base+i,commands=[],hunt=[],closed=0,seen=0,grabs=0) for i in range(N)]
-try:play(Recorder(),base,h,s,pressure=pressure)
+try:play(Recorder(),base,h,s,pressure=pressure,trios=trios)
 finally:pool.close()
-records=[r for r in records if r["duo"]]
+records=[r for r in records if r["trio" if trios else "duo"]]
 records.sort(key=lambda r:r['seen'])
 selected=[]
 for key in [lambda r:(r['closed'],-abs(r['seen']-90)),lambda r:r['grabs'],lambda r:-r['seen'],lambda r:r['seen'],lambda r:-abs(r['seen']-35)]:

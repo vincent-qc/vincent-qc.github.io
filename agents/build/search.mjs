@@ -1,7 +1,7 @@
 import {local} from '../../little-worlds/physics.mjs'
 import {visible} from '../recurrent/env.mjs'
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
-export function search(w,engine,motor,steer){
+export function search(w,engine,motor,steer,range=8.5){
   const a=w.actors[2],r=w.ramps?.[0]
   let mode=0,waypoint=null,goal=null,cross=null,heading=a.heading,look=null
   let memory=null,ttl=0,visit=0
@@ -10,14 +10,14 @@ export function search(w,engine,motor,steer){
   // point against the same height-aware wall geometry as the arena.
   function seen(b){
     const dx=b.x-a.x,dz=b.z-a.z,d=distance(a,b)
-    if(d>8.5)return false
+    if(d>range)return false
     const turn=Math.atan2(dx,dz)-a.heading
     const angle=Math.atan2(Math.sin(turn),Math.cos(turn))
     if(Math.abs(angle)>Math.PI/3)return false
     return rays.some(ray=>{
       if(Math.abs(angle-ray)>.5/d)return false
       const theta=a.heading+ray
-      return visible(w,a,{x:a.x+d*Math.sin(theta),z:a.z+d*Math.cos(theta),y:b.y})
+      return visible(w,a,{x:a.x+d*Math.sin(theta),z:a.z+d*Math.cos(theta),y:b.y},range)
     })
   }
   function observe(){

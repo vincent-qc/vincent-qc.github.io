@@ -265,3 +265,9 @@ Each shuffled batch contains 60 two-seeker and 20 single-seeker maps. Hiders kee
 At episode 436000 the same mixed run resumed with `python partners.py --pressure`. Both policies, optimizers and rival pool continue from the previous checkpoint. The flag persists in subsequent checkpoints. The preceding state is stored locally at `league-runs/partners/before-pressure.pt`.
 
 This environment gives 25 seconds for preparation and retains the 30-second search. Seeker movement commands scale by 1.15 after the usual velocity cap. Each hider receives a seeker's coordinates only within 8.5 units and with clear line of sight, in any direction. The seeker observation channel and reward functions are unchanged. Older replays retain their original timing and speed.
+
+### Three-seeker continuation
+
+At 488000 episodes the mixed trainer resumed with `python partners.py --trios` toward 600000 total. Each shuffled 80-map batch includes 48 trios, 24 duos and 8 solo seekers. All three configurations use a 10.5-unit seeker range and a 6-unit hider range. The 120-degree seeker cone, all-around hider sight, wall occlusion, longer preparation and faster pursuit remain in effect.
+
+Seeker observations include both peers in index order, masking missing peers. Each active seeker has independent recurrent state. Team sight counts once per tick and the coverage bonus averages across active pairs. New input columns and their Adam moments start at zero. The previous mixed checkpoint is preserved locally as `league-runs/partners/before-trios.pt`. The latest checkpoint remembers the trio setting on resume.
