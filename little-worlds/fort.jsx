@@ -66,9 +66,14 @@ function Arena(){
     const params=new URLSearchParams(location.search)
     const live=params.has('agents')
     const preview=!live&&params.has('physics')
+    const joining=preview&&params.get('physics')==='join'
     if(preview){
       $('#physics').href='./'
       $('#physics').textContent='Fort demo'
+      if(joining){
+        $('#joins').href='?physics'
+        $('#joins').textContent='Physics'
+      }
     }
     const legacy=live&&params.has('first')
     let seed=Number(params.get('agents'))||Math.floor(Math.random()*1000000)
@@ -87,7 +92,10 @@ function Arena(){
       sim=physics(world)
     }
     function setupPreview(){
-      Object.assign(world.actors[0],{x:-5.4,z:-.35,heading:-Math.PI/2})
+      if(joining){
+        world.pieces[3].x=-5.1
+        Object.assign(world.actors[0],{x:-5.1,z:2.65,heading:0})
+      }else Object.assign(world.actors[0],{x:-5.4,z:-.35,heading:-Math.PI/2})
       enablePhysics()
       if(!manual)sim.action(world.actors[0],'grab')
     }
@@ -162,6 +170,18 @@ function Arena(){
       sim.step(dt,{[selected]:{x:(x*c+z*s)*speed,z:(z*c-x*s)*speed,turn:Number(pressed.has('r'))-Number(pressed.has('q'))}})
     }
     function showcase(dt){
+      if(joining){
+        // Split frames at the release so a slow frame cannot miss the join.
+        const elapsed=t=>Math.max(0,Math.min(1.14,t-.6))
+        const pull=elapsed(time)-elapsed(time-dt)
+        if(pull>0)sim.step(pull,{0:{x:3.6}})
+        if(time>=1.74&&world.actors[0].held){
+          summary=sim.action(world.actors[0],'grab')
+        }else if(time<1.74)summary='Lining up the hedges'
+        if(time>=2.45&&!world.pieces[3].lock)summary=sim.action(world.actors[0],'lock')
+        sim.step(Math.max(0,dt-pull))
+        return
+      }
       if(time>=2.64)sim.release(world.actors[0])
       const pull=time>.7&&time<2.45
       sim.step(dt,{0:{x:pull?3.8:0,z:pull ? .35 : 0,turn:time>1.95&&time<2.64?1:0}})

@@ -17,6 +17,47 @@ function surface(p,q){
   return p.stair?height*Math.max(1,Math.min(steps,Math.ceil((.5-q.z/p.depth)*steps)))/steps:height
 }
 
+// Soft foliage extends beyond the physical core. Inset each end by .10
+// and each side by .04. Stairs keep their original footprint.
+function core(p){
+  const inset=p.stair?0:.08
+  return [p.width-(p.width>p.depth?2.5:1)*inset,p.depth-(p.depth>p.width?2.5:1)*inset]
+}
+
+// Work in the neighbor's frame, including after an arbitrary rotation.
+// Only join an end to an end or an end to a side, never two long faces.
+function joins(p,pieces){
+  const options=[],quarter=Math.PI/2
+  for(const q of pieces){
+    if(p===q||q.stair||q.held)continue
+    const turns=Math.round((p.yaw-q.yaw)/quarter)
+    const yaw=q.yaw+turns*quarter
+    if(Math.abs(yaw-p.yaw)>Math.PI/24)continue
+    const {x,z}=local(q,p)
+    const w=turns%2?p.depth:p.width,d=turns%2?p.width:p.depth
+    const c=Math.cos(q.yaw),s=Math.sin(q.yaw)
+    function offer(u,v){
+      const distance=Math.hypot(x-u,z-v)
+      if(distance>.36)return
+      options.push({x:q.x+u*c+v*s,z:q.z-u*s+v*c,yaw,distance})
+    }
+    for(const axis of [0,1]){
+      const [along,across,span,thickness,other,breadth]=axis?
+        [z,x,d,w,q.depth,q.width]:[x,z,w,d,q.width,q.depth]
+      if(span<thickness&&other<breadth)continue
+      const straight=span>thickness&&other>breadth
+      const reach=(span+other)/2-(straight ? .15 : .11)
+      const offset=Math.abs(breadth-thickness)/2
+      const edge=Math.sign(across)*offset
+      const cross=straight?0:Math.abs(across-edge)<.25?edge:clamp(across,offset)
+      const end=Math.sign(along||1)*reach
+      if(axis)offer(cross,end)
+      else offer(end,cross)
+    }
+  }
+  return options.sort((a,b)=>a.distance-b.distance)
+}
+
 // One isolated simulation per arena. Inputs are velocities in world units/s,
 // plus a signed turn command. A grab persists across calls until released.
 export function physics(world){
@@ -24,7 +65,12 @@ export function physics(world){
   const bodies=new Map(),grips=new Map()
   const add=b=>Composite.add(engine.world,b)
   const box=(x,z,w,d,opts)=>Bodies.rectangle(x*scale,z*scale,w*scale,d*scale,{slop:.01,...opts})
+  // The island perimeter must also contain the foliage, even at a diagonal.
+  const hedgeBit=1<<8, rimBit=1<<9
   for(const sign of [-1,1]){
+    const rim={isStatic:true,collisionFilter:{category:rimBit,mask:hedgeBit,group:0}}
+    add(box(sign*(limit+.89),0,2,26,rim))
+    add(box(0,sign*(limit+.89),26,2,rim))
     add(box(sign*(limit+1),0,2,26,{isStatic:true}))
     add(box(0,sign*(limit+1),26,2,{isStatic:true}))
   }
@@ -32,8 +78,9 @@ export function physics(world){
   for(const p of world.pieces){
     p.width=p.angle%2?p.d:p.w
     p.depth=p.angle%2?p.w:p.d
-    p.yaw=p.angle*Math.PI/2
-    const b=box(p.x,p.z,p.width,p.depth,{angle:-p.yaw,friction:.42,frictionAir:.065,restitution:.035})
+    p.yaw=p.yaw??p.angle*Math.PI/2
+    const b=box(p.x,p.z,...core(p),{angle:-p.yaw,friction:.42,frictionAir:.065,restitution:.035})
+    if(!p.stair)b.collisionFilter.category=hedgeBit
     Body.setMass(b,p.stair?6:1.35*p.width*p.depth)
     if(p.fixed||p.lock)Body.setStatic(b,true)
     bodies.set(p,b);add(b)
@@ -44,14 +91,33 @@ export function physics(world){
     Body.setMass(b,4);Body.setInertia(b,Infinity)
     bodies.set(a,b);add(b)
   }
+  function align(p){
+    if(p.stair||p.fixed||p.lock)return false
+    const b=bodies.get(p)
+    for(const pose of joins(p,world.pieces)){
+      const probe=box(pose.x,pose.z,...core(p),{angle:-pose.yaw})
+      if(probe.vertices.some(v=>Math.max(Math.abs(v.x),Math.abs(v.y))>(limit-.11)*scale))continue
+      // Reject a join that would displace a dragon or any other solid.
+      if(Matter.Query.collides(probe,engine.world.bodies.filter(o=>o!==b&&o.collisionFilter.category!==rimBit)).length)continue
+      Body.setPosition(b,probe.position)
+      Body.setAngle(b,probe.angle)
+      Body.setVelocity(b,{x:0,y:0})
+      Body.setAngularVelocity(b,0)
+      Object.assign(p,{x:pose.x,z:pose.z,yaw:pose.yaw})
+      return true
+    }
+    return false
+  }
   function release(a){
     if(!a.held)return
     Composite.remove(engine.world,grips.get(a))
     grips.delete(a)
-    a.held.held=null;a.held=null
+    const p=a.held
+    p.held=null;a.held=null
+    return align(p)
   }
   function action(a,key){
-    if(key==='grab'&&a.held){release(a);return 'Released'}
+    if(key==='grab'&&a.held)return release(a)?'Aligned':'Released'
     const p=a.held??world.pieces.filter(p=>!p.fixed&&local(p,a).gap<=1.45)
       .sort((p,q)=>local(p,a).gap-local(q,a).gap)[0]
     if(!p)return 'Move closer to a hedge or stairs'
@@ -59,7 +125,8 @@ export function physics(world){
     if(p.held&&p.held!==a)return 'Already held'
     const b=bodies.get(p)
     if(key==='lock'){
-      release(a)
+      if(a.held)release(a)
+      else if(!p.lock)align(p)
       p.lock=p.lock?null:a.team
       Body.setVelocity(b,{x:0,y:0});Body.setAngularVelocity(b,0)
       Body.setStatic(b,!!p.lock)

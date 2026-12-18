@@ -26,3 +26,5 @@ sim.action(dragon, 'lock')
 ```
 
 Time is in seconds. The engine advances in 1/120 second increments. Pieces expose local width and depth and a continuous yaw in radians. Use `local(piece, actor)` for oriented contact distances. Matter.js handles planar contacts. Stair traversal and gravity are separate height calculations. Pieces cannot tip over.
+
+[Wall joins](http://127.0.0.1:5188/?physics=join) demonstrates a straight join and team lock. Releasing or locking a hedge within 0.36 units and 7.5 degrees of a valid join lines it up with its neighbor. Straight joins overlap by 0.15 units and corners or T-junctions by 0.11. The alignment leaves the two pieces independent. It never locks the neighbor or moves another body to make space.

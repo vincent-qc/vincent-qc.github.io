@@ -88,3 +88,56 @@ test('a stair can turn freely, lock at an angle and be climbed in its local dire
   }
   assert.equal(peak,height)
 })
+
+function jointScene(x,z,yaw=0){
+  const w=create(),a=w.actors[0],[p,q]=w.pieces.slice(3,5)
+  w.pieces=[p,q];w.actors=[a]
+  Object.assign(q,{x:0,z:0,lock:'orange'})
+  Object.assign(p,{x,z,yaw})
+  Object.assign(a,{x:x+1.72*Math.sin(yaw),z:z+1.72*Math.cos(yaw)})
+  return {w,p,q,a}
+}
+test('release aligns nearly straight hedges with overlapping leaves',()=>{
+  const {w,p,q,a}=jointScene(4.52,.13,.07)
+  const sim=physics(w)
+  assert.equal(sim.action(a,'grab'),'Holding')
+  assert.equal(sim.action(a,'grab'),'Aligned')
+  sim.step(.5)
+  assert.ok(Math.abs(p.x-4.25)<1e-6)
+  assert.equal(p.z,0)
+  assert.equal(Math.abs(p.yaw),0)
+  assert.equal(q.x,0)
+  assert.equal(q.lock,'orange')
+})
+test('locking a corner aligns the outside edges and leaves no gap',()=>{
+  const {w,p,a}=jointScene(1.92,2.65,Math.PI/2+.09)
+  const sim=physics(w)
+  assert.equal(sim.action(a,'lock'),'Locked')
+  assert.equal(p.yaw,Math.PI/2)
+  assert.ok(Math.abs(p.x-1.8)<1e-8)
+  assert.ok(Math.abs(p.z-2.49)<1e-8)
+})
+test('alignment respects rotated neighbors and works mid-face',()=>{
+  const {w,p,q,a}=jointScene(0,2.63,Math.PI/2)
+  q.yaw=.4
+  for(const o of [p,a]){
+    const {x,z}=o
+    o.x=x*Math.cos(.4)+z*Math.sin(.4)
+    o.z=z*Math.cos(.4)-x*Math.sin(.4)
+  }
+  p.yaw+=.4
+  const sim=physics(w)
+  assert.equal(sim.action(a,'lock'),'Locked')
+  const pose=local(q,p)
+  assert.ok(Math.abs(pose.x)<1e-6&&Math.abs(pose.z-2.49)<1e-6)
+})
+test('a solid obstacle blocks alignment and larger angles stay free',()=>{
+  for(const blocked of [true,false]){
+    const {w,p,a}=jointScene(4.45,.24,blocked?0:.3)
+    if(blocked)w.pieces.push({x:5,z:-2.06,w:2.6,d:3.6,angle:0,stair:true,fixed:true})
+    const sim=physics(w)
+    assert.equal(sim.action(a,'grab'),'Holding')
+    assert.equal(sim.action(a,'grab'),'Released')
+    assert.equal(p.x,4.45)
+  }
+})
