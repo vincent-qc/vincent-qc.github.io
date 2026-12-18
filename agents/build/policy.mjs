@@ -1,3 +1,4 @@
+import {courtyardRound} from './courtyard.mjs'
 import {game as directGame} from './direct_world.mjs'
 import {scanNet} from './scan_net.mjs'
 import {scanDim,scanCommands,rays,scan} from './lidar.mjs'
@@ -117,6 +118,7 @@ export function planQuad(seed,act){
 }
 
 export function builderRound(seed,weights,stage){
+  if(weights.courtyard)return courtyardRound(seed,weights.courtyard)
   const records=weights.replays
   const replay=records?.[((seed-1)%records.length+records.length)%records.length]
   if(replay)seed=replay.seed
