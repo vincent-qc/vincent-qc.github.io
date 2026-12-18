@@ -1,0 +1,222 @@
+import {create,north} from '../../little-worlds/fort.mjs'
+import {physics,local} from '../../little-worlds/physics.mjs'
+import {visible} from '../recurrent/env.mjs'
+import {rng} from '../game.mjs'
+
+export const prep=100,end=400,period=20
+const buildings=north.map(p=>({...p,width:p.w,depth:p.d,yaw:0}))
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+const unit=(a,b)=>{
+  const d=dist(a,b)||1
+  return {x:(b.x-a.x)/d,z:(b.z-a.z)/d}
+}
+function axes(p){
+  const c=Math.cos(p.yaw),s=Math.sin(p.yaw)
+  return [[c,-s],[s,c]]
+}
+function extent(p,x,z){
+  const c=Math.cos(p.yaw),s=Math.sin(p.yaw)
+  return (Math.abs(c*x-s*z)*p.width+Math.abs(s*x+c*z)*p.depth)/2
+}
+export function clearance(a,b){
+  let gap=-Infinity
+  for(const [x,z] of [...axes(a),...axes(b)])
+    gap=Math.max(gap,Math.abs(x*(a.x-b.x)+z*(a.z-b.z))-extent(a,x,z)-extent(b,x,z))
+  return gap
+}
+
+export function layout(seed,stage){
+  const random=rng(Math.imul(seed,2654435761)^8017)
+  const range=(l,h)=>l+(h-l)*random()
+  for(let retry=0;retry<500;retry++){
+    const w=create()
+    w.actors.length=3
+    w.pieces.length=0
+    const center={x:range(-1.35,1.35),z:range(-.55,1.55)}
+    const rot=range(-Math.PI,Math.PI)
+    const theta=range(0,Math.PI*2)
+    for(const [i,a] of w.actors.entries()){
+      const r=i===2?9.35:i?1.42:-1.42
+      a.x=i===2?range(-7,7):center.x+r*Math.cos(theta)
+      a.z=i===2?r:center.z+r*Math.sin(theta)
+    }
+    const missing=[0,1,1,1,2,5,5][stage]
+    const start=Math.floor(random()*5)
+    for(let i=0;i<5;i++){
+      const loose=(i+5-start)%5<missing
+      const angle=rot+i*Math.PI*2/5+range(-.035,.035)
+      const dr=loose?[0,0,1.45,3.1,3.05,2.4,0][stage]:0
+      const r=4.05+dr+range(-.18,.18)+(stage===5?range(-1.6,1.4):0)
+      const x=stage===6?range(-9,9):center.x+r*Math.sin(angle)
+      const z=stage===6?range(-8.8,9):center.z+r*Math.cos(angle)
+      const jitter=loose?[0,.05,.09,.2,.24,.48,Math.PI][stage]:.045
+      const yaw=angle+range(-jitter,jitter)
+      const width=stage>=5?range(3.9,7.4):range(4.25,4.95)
+      const depth=.8
+      const p={x,z,yaw,width,depth,w:width,d:depth,angle:0,lock:loose?null:'blue',held:null,stair:false}
+      if(Math.abs(x)+extent(p,1,0)>10.83||Math.abs(z)+extent(p,0,1)>10.83||
+         w.actors.some(a=>local(p,a).gap<1.24)||[...w.pieces,...buildings].some(q=>clearance(p,q)<.06)){
+        if(stage===6&&random()<.97){i--;continue}
+        break
+      }
+      w.pieces.push(p)
+    }
+    if(w.pieces.length!==5)continue
+    for(let i=4;i>0;i--){
+      const j=Math.floor(random()*(i+1))
+      ;[w.pieces[i],w.pieces[j]]=[w.pieces[j],w.pieces[i]]
+    }
+    return {w,center}
+  }
+  throw Error('Could not place hedges '+seed+' '+stage)
+}
+
+// Flood only rigid barriers. Unlocked walls can be shoved by the seeker.
+export function flood(w,cell=.5,lockedOnly=true){
+  const n=Math.round(20/cell)+1, map=new Int16Array(n*n),queue=new Int32Array(n*n)
+  for(const p of [...buildings,...w.pieces]){
+    if(lockedOnly&&p.lock===null)continue
+    const fixed=p.lock===undefined
+    const c=Math.cos(p.yaw),s=Math.sin(p.yaw)
+    const dx=extent(p,1,0)+1.15,dz=extent(p,0,1)+1.15
+    const u=p.width/2-(fixed?0:.1),v=p.depth/2-(fixed?0:.04)
+    const right=Math.min(n-1,(p.x+10+dx)/cell),bottom=Math.min(n-1,(p.z+10+dz)/cell)
+    for(let j=Math.max(0,Math.ceil((p.z+10-dz)/cell));j<=bottom;j++){
+      for(let i=Math.max(0,Math.ceil((p.x+10-dx)/cell));i<=right;i++){
+        const x=i*cell-10-p.x,z=j*cell-10-p.z
+        const ax=Math.max(0,Math.abs(c*x-s*z)-u),az=Math.max(0,Math.abs(s*x+c*z)-v)
+        if(ax*ax+az*az<1.12**2)map[j*n+i]=-1
+      }
+    }
+  }
+  function index(a){
+    const i=Math.round((a.x+10)/cell),j=Math.round((a.z+10)/cell),at=j*n+i
+    if(map[at]!==-1)return at
+    let nearest=-1,d=Infinity
+    for(let x=i-1;x<=i+1;x++)for(let z=j-1;z<=j+1;z++){
+      if(x<0||z<0||x>=n||z>=n||map[z*n+x]===-1)continue
+      const delta=(a.x+10-x*cell)**2+(a.z+10-z*cell)**2
+      if(delta<d){nearest=z*n+x;d=delta}
+    }
+    return nearest
+  }
+  const origin=index(w.actors[2])
+  let head=0,tail=0
+  if(origin>=0){map[origin]=1;queue[tail++]=origin}
+  function visit(j,value){if(map[j]===0){map[j]=value;queue[tail++]=j}}
+  while(head<tail){
+    const at=queue[head++],value=map[at]+1
+    if(at%n)visit(at-1,value)
+    if(at%n<n-1)visit(at+1,value)
+    visit(at-n,value);visit(at+n,value)
+  }
+  const targets=w.actors.slice(0,2).map(index)
+  const closed=origin>=0&&targets.every(i=>i>=0&&map[i]===0)
+  const length=targets.map(i=>i<0?0:map[i]?(map[i]-1)*cell:40)
+  const waypoint=()=>{
+    let at=targets[+(length[1]<length[0])]
+    if(at<0||!map[at])return null
+    while(map[at]>4){
+      const d=map[at]-1
+      if(at%n&&map[at-1]===d)at--
+      else if(at%n<n-1&&map[at+1]===d)at++
+      else if(map[at-n]===d)at-=n
+      else at+=n
+    }
+    return {x:(at%n)*cell-10,z:Math.floor(at/n)*cell-10}
+  }
+  return {closed,length,waypoint}
+}
+
+export const dim=16,options=4
+export function match(seed,stage=6){
+  const {w,center}=layout(seed,stage)
+  const engine=physics(w),[left,right,seeker]=w.actors
+  const blue=[left,right],task=[null,null]
+  const state={w,t:0,hidden:0,closed:false,locks:0,moved:0}
+  const potential=()=>{
+    const f=flood(w)
+    return (f.closed?1:0)+f.length.reduce((s,d)=>s+Math.min(d,24)/96,0)
+  }
+  let prior=potential(),waypoint=null
+  function observe(i){
+    const a=blue[i],mate=blue[1-i],out=[]
+    for(const p of w.pieces){
+      const dir=unit(center,p),r=dist(center,p),side=Math.cos(p.yaw)*dir.x-Math.sin(p.yaw)*dir.z
+      const near=w.pieces.filter(q=>p!==q&&q.lock).map(q=>clearance(p,q)).sort((a,b)=>a-b)
+      out.push((p.x-a.x)/10,(p.z-a.z)/10,dist(p,a)/10,dist(p,mate)/10,p.width/7,p.depth,r/8,
+        Math.abs(side),Math.sin(2*p.yaw),Math.cos(2*p.yaw),+(p.lock!==null),
+        (near[0]??10)/10,(near[1]??10)/10,+!!p.held,dist(p,seeker)/20,state.t/prep)
+    }
+    return out
+  }
+  // Options share a feedback controller. They choose a piece and a pull
+  // distance (0, 1.5, 3 or 4.5 units), then latch it if within reach.
+  function choose(actions){
+    for(let i=0;i<2;i++){
+      const id=actions[i],p=w.pieces[Math.floor(id/options)]
+      task[i]=null
+      if(!p||p.lock)continue
+      const d=unit(p,center),amount=id%options*1.5
+      task[i]={p,goal:{x:p.x+d.x*amount,z:p.z+d.z*amount},start:{x:p.x,z:p.z},amount}
+    }
+    if(task[0]&&task[0].p===task[1]?.p){
+      const p=task[0].p
+      task[dist(left,p)>dist(right,p)?0:1]=null
+    }
+  }
+  function motor(a,target,speed){
+    if(!target)return {}
+    const d=unit(a,target),v=Math.min(speed,dist(a,target)*9)
+    return {x:d.x*v,z:d.z*v}
+  }
+  function builder(a,i){
+    const job=task[i]
+    if(!job)return motor(a,{x:center.x+(i?1.4:-1.4),z:center.z},3.7)
+    const {p,goal,start,amount}=job
+    const ready=engine.nearest(a)===p
+    if(ready&&!a.held&&amount)engine.action(a,'grab')
+    if(ready&&(!amount||dist(p,goal)<.28||state.t%period===period-1)){
+      if(engine.action(a,'lock')==='Locked'){
+        state.locks++
+        if(dist(p,start)>.65)state.moved++
+      }
+      task[i]=null
+      return {}
+    }
+    if(!a.held)return motor(a,p,5.3)
+    return motor(a,{x:a.x+goal.x-p.x,z:a.z+goal.z-p.z},4.35)
+  }
+  function step(){
+    const inputs={}
+    if(state.t<prep){
+      for(let i=0;i<2;i++)inputs[i]=builder(blue[i],i)
+    }else{
+      if(state.t%5===0)waypoint=flood(w).waypoint()
+      const target=dist(seeker,left)<dist(seeker,right)?left:right
+      if(!waypoint)waypoint={x:center.x+6*Math.sin(state.t*.06),z:center.z+6*Math.cos(state.t*.06)}
+      inputs[2]=motor(seeker,visible(w,seeker,target)?target:waypoint,5.2)
+      for(const a of blue){
+        const away=unit(seeker,a)
+        inputs[a.id]=visible(w,a,seeker)?{x:away.x*4.6,z:away.z*4.6}:{}
+      }
+    }
+    engine.step(.1,inputs)
+    state.t++
+    if(state.t===prep)state.closed=flood(w).closed
+    if(state.t>prep)state.hidden+=blue.filter(a=>!visible(w,a,seeker)).length/2
+  }
+  function advance(actions,weight){
+    choose(actions)
+    for(let j=0;j<period;j++)step()
+    const next=potential()
+    let reward=weight*(next-prior)
+    prior=next
+    if(state.t===prep){
+      while(state.t<end)step()
+      reward+=state.hidden/(end-prep)
+    }
+    return reward
+  }
+  return Object.assign(state,{step,advance,observe,choose})
+}
