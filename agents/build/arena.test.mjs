@@ -174,17 +174,19 @@ test('Quad pairs one hedge with the ramp and keeps all gardens off the paths',()
     for(const sx of [-1,1])for(const sz of [-1,1]){
       const inside=p=>sx*p.x>0&&sz*p.z>0
       const walls=w.stones.filter(inside),hedges=w.pieces.filter(inside)
+      assert.ok(hedges.every(p=>p.depth===.95))
       if(inside(w.ramps[0])){
         assert.equal(walls.length,0)
         assert.equal(hedges.length,1)
+        assert.equal(hedges[0].width,4.1)
         assert.equal(hedges[0].lock,null)
         assert.ok(clearance(hedges[0],w.ramps[0])>1)
         continue
       }
       assert.equal(walls.length+hedges.length,2)
       if(walls.length===2)assert.notEqual(walls[0].yaw,walls[1].yaw)
-      if(hedges.length===1)assert.ok(hedges[0].width<=2.8)
-      if(hedges.length===2)assert.ok(hedges.every(p=>p.width>=3.6))
+      if(hedges.length===1)assert.ok(hedges[0].width>=2.55&&hedges[0].width<=3.1)
+      if(hedges.length===2)assert.ok(hedges.every(p=>p.width===4.1))
     }
     for(const p of [...w.stones,...w.pieces,...w.ramps]){
       assert.ok(Math.abs(p.x)-(p.yaw?p.depth:p.width)/2>2.5)

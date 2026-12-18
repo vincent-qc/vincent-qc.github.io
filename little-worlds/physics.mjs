@@ -2,7 +2,7 @@ import Matter from 'matter-js'
 import {height,limit,north,steps} from './fort.mjs'
 
 const {Bodies,Body,Composite,Constraint,Engine,Vector}=Matter
-const freeDrag=.065,carryDrag=.018
+const freeDrag=.065,carryDrag=.01
 const scale=50, tick=1/120, size=1.15
 const clamp=(x,r)=>Math.max(-r,Math.min(r,x))
 const point=(x,z)=>({x:x*scale,y:z*scale})
@@ -100,7 +100,8 @@ export function physics(world){
     p.yaw=p.yaw??p.angle*Math.PI/2
     const b=box(p.x,p.z,...core(p),{angle:-p.yaw,friction:p.lightweight ? .055 : .42,frictionAir:freeDrag,restitution:.035})
     if(!p.stair)b.collisionFilter.category=hedgeBit
-    Body.setMass(b,p.stair?6:1.35*p.width*p.depth)
+    const density=p.lightweight ? .85 : 1.35
+    Body.setMass(b,p.stair?6:density*p.width*p.depth)
     if(p.fixed||p.lock)Body.setStatic(b,true)
     bodies.set(p,b);add(b)
   }

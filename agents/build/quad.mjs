@@ -10,7 +10,7 @@ export function quadLayout(w,random){
     a.z=i===2?9.3:center.z
   })
   w.stones=[]
-  const arm=3.8
+  const arm=3.8,fullHedge=4.1
   let cell=0
   for(const sx of [-1,1])for(const sz of [-1,1]){
     const horizontal={x:sx*(8-arm/2),z:sz*7.55,yaw:0}
@@ -21,7 +21,7 @@ export function quadLayout(w,random){
     if(cell++===rampCell){
       w.ramps=[{x:sx*5.45,z:sz*5.25,w:height,d:height,width:height,depth:height,
         yaw:sz>0?0:Math.PI,angle:0,stair:true,wedge:true,held:null,lock:null}]
-      hedge(vertical,arm)
+      hedge(vertical,fullHedge)
       continue
     }
     const kind=Math.floor(random()*3)
@@ -31,12 +31,12 @@ export function quadLayout(w,random){
     }else if(kind===1){
       // Two movable rows framing the same patch of lawn.
       for(const z of [3.02,7.55]){
-        hedge({x:sx*5.45,z:sz*z,yaw:0},arm)
+        hedge({x:sx*5.45,z:sz*z,yaw:0},fullHedge)
       }
     }else{
       const along=random()<.5
       wall(along?horizontal:vertical)
-      hedge(along?{...vertical,z:sz*4.92}:{...horizontal,x:sx*5.37},2.25+random()*.55)
+      hedge(along?{...vertical,z:sz*4.92}:{...horizontal,x:sx*5.37},2.55+random()*.55)
     }
   }
   return {w,center}
