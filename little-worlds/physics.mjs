@@ -2,6 +2,7 @@ import Matter from 'matter-js'
 import {height,limit,north,steps} from './fort.mjs'
 
 const {Bodies,Body,Composite,Constraint,Engine,Vector}=Matter
+const freeDrag=.065,carryDrag=.018
 const scale=50, tick=1/120, size=1.15
 const clamp=(x,r)=>Math.max(-r,Math.min(r,x))
 const point=(x,z)=>({x:x*scale,y:z*scale})
@@ -84,7 +85,7 @@ export function physics(world){
     p.width=p.angle%2?p.d:p.w
     p.depth=p.angle%2?p.w:p.d
     p.yaw=p.yaw??p.angle*Math.PI/2
-    const b=box(p.x,p.z,...core(p),{angle:-p.yaw,friction:.42,frictionAir:.065,restitution:.035})
+    const b=box(p.x,p.z,...core(p),{angle:-p.yaw,friction:p.lightweight ? .055 : .42,frictionAir:freeDrag,restitution:.035})
     if(!p.stair)b.collisionFilter.category=hedgeBit
     Body.setMass(b,p.stair?6:1.35*p.width*p.depth)
     if(p.fixed||p.lock)Body.setStatic(b,true)
@@ -118,6 +119,7 @@ export function physics(world){
     Composite.remove(engine.world,grips.get(a))
     grips.delete(a)
     const p=a.held
+    bodies.get(p).frictionAir=freeDrag
     p.held=null;a.held=null
     return align(p)
   }
@@ -157,6 +159,8 @@ export function physics(world){
     })
     joint.gripAngle=b.angle
     add(joint);grips.set(a,joint)
+    // Reduce resistance during a carry and restore braking on release.
+    if(p.lightweight)b.frictionAir=carryDrag
     a.held=p;p.held=a
     return 'Holding'
   }

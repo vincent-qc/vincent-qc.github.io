@@ -115,12 +115,7 @@ function lawn(g,isQuad){
   grass.receiveShadow=true
   g.add(grass)
 }
-function hedge(g,length,fixed){
-  const h=fixed?1.24:height
-  const w=fixed?.94:.8
-  if(!fixed)box(g,'#b18152',0,.14,0,length-.04,.28,w-.04,.055)
-  box(g,fixed?'#387957':'#488159',0,h*.48,0,length-.015,h*(fixed?.95:.81),w,.14)
-  box(g,fixed?'#549963':'#6ba357',0,h*.83,0,length-.012,h*.34,w,.15)
+function foliage(g,length,h,w){
   for(let i=0;i<Math.round(length*4);i++){
     const x=(rand()-.5)*(length-.28)
     const c=rand()<.5?'#95c365':'#80b15d'
@@ -128,8 +123,43 @@ function hedge(g,length,fixed){
     pebble(g,x,h-.08,(rand()-.5)*.55,.126,c,.64)
     pebble(g,x,h*(.42+rand()*.44),side*(w/2-.037),.1,c,.8)
   }
-  if(!fixed)for(const x of [-1,1])for(const z of [-1,1])
+}
+
+function hedge(g,length){
+  const h=height,w=.8
+  box(g,'#b18152',0,.14,0,length-.04,.28,w-.04,.055)
+  box(g,'#488159',0,h*.48,0,length-.015,h*.81,w,.14)
+  box(g,'#6ba357',0,h*.83,0,length-.012,h*.34,w,.15)
+  foliage(g,length,h,w)
+  for(const x of [-1,1])for(const z of [-1,1])
     lowBox(g,'#efc179',x*(length/2-.24),.145,z*(w/2-.01),.12,.23,.05)
+}
+
+// A closed rounded square with a hole keeps the crown continuous at every turn.
+function perimeter(g){
+  const width=.94
+  function outline(path,s,r){
+    path.moveTo(-s+r,-s)
+    path.lineTo(s-r,-s);path.quadraticCurveTo(s,-s,s,-s+r)
+    path.lineTo(s,s-r);path.quadraticCurveTo(s,s,s-r,s)
+    path.lineTo(-s+r,s);path.quadraticCurveTo(-s,s,-s,s-r)
+    path.lineTo(-s,-s+r);path.quadraticCurveTo(-s,-s,-s+r,-s)
+    return path
+  }
+  const bevel=.11
+  const shape=outline(new T.Shape(),limit+width-bevel,1.05)
+  shape.holes.push(outline(new T.Path(),limit+bevel,.33))
+  for(const [bottom,top,color] of [[0,1.04,'#387957'],[.82,1.24,'#549963']]){
+    const geo=new T.ExtrudeGeometry(shape,{depth:top-bottom-2*bevel,curveSegments:6,
+      bevelSize:bevel,bevelThickness:bevel,bevelSegments:3})
+    geo.rotateX(-Math.PI/2)
+    solid(g,geo,color,0,bottom+bevel,0)
+  }
+  for(let i=0;i<4;i++){
+    const edge=group(g)
+    edge.rotation.y=i*Math.PI/2
+    foliage(group(edge,0,0,limit+width/2),22,1.24,width)
+  }
 }
 
 export function island(parent,isQuad=false){
@@ -137,13 +167,7 @@ export function island(parent,isQuad=false){
   earth(parent)
   lawn(parent,isQuad)
   const border=group(parent)
-  for(const side of [-1,1]){
-    const strip=group(border,side*(limit+.47),0,0)
-    strip.rotation.y=Math.PI/2
-    hedge(strip,23.86,true)
-    hedge(group(border,side*7.75,0,-11.47),6.5,true)
-  }
-  hedge(group(border,0,0,11.47),22,true)
+  perimeter(border)
   for(const x of [-10.8,-8.8,-6.38,6.38,8.8,10.8]){
     const tree=group(border,x,0,-10.3)
     const size=Math.abs(x)===8.8?1.15:.87
@@ -169,7 +193,7 @@ export function furniture(parent,pieces){
     const shape=group(root)
     if(p.stair)staircase(shape)
     else{
-      hedge(shape,Math.max(p.w,p.d),false)
+      hedge(shape,Math.max(p.w,p.d))
       if(p.d>p.w)shape.rotation.y=Math.PI/2
     }
     batch(root)

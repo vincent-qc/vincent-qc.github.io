@@ -141,3 +141,22 @@ test('a solid obstacle blocks alignment and larger angles stay free',()=>{
     assert.equal(p.x,4.45)
   }
 })
+
+test('lighter Quad hedges carry farther but still settle after release',()=>{
+  function carry(lightweight){
+    const w=create(),a=w.actors[0],p=w.pieces[1]
+    Object.assign(a,{x:-5.4,z:-2.5})
+    p.lightweight=lightweight
+    const sim=physics(w),start=p.x
+    assert.equal(sim.action(a,'grab'),'Holding')
+    sim.step(.8,{0:{x:4}})
+    const travel=p.x-start
+    sim.release(a)
+    sim.step(2)
+    const rest=p.x
+    sim.step(1)
+    assert.ok(Math.abs(p.x-rest)<.001)
+    return travel
+  }
+  assert.ok(carry(true)>1.1*carry(false))
+})

@@ -23,7 +23,7 @@ export function quadLayout(w,random){
   while(home.length<5)home.push(...slots.splice(Math.floor(random()*slots.length),1))
   for(const p of home){
     const width=3.42+random()*.85
-    w.pieces.push({...p,width,w:width,depth:.8,d:.8,angle:0,lock:null,held:null,stair:false})
+    w.pieces.push({...p,lightweight:true,width,w:width,depth:.8,d:.8,angle:0,lock:null,held:null,stair:false})
   }
   return {w,center}
 }
