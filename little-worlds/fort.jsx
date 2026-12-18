@@ -9,7 +9,8 @@ import Hall from '../old/src/scenes/about/hammerschlag/hammerschlag'
 import {batch} from './batch'
 import {island,furniture} from './island'
 import {dragon} from './bots'
-import {create,move,act,beats,script,height,level} from './fort.mjs'
+import {physics,local} from './physics.mjs'
+import {create,beats,script,height,level} from './fort.mjs'
 
 const $=selector=>document.querySelector(selector)
 function shade(parent,w,d){
@@ -64,6 +65,11 @@ function Arena(){
     abyss.position.y=-14.2
     const params=new URLSearchParams(location.search)
     const live=params.has('agents')
+    const preview=!live&&params.has('physics')
+    if(preview){
+      $('#physics').href='./'
+      $('#physics').textContent='Fort demo'
+    }
     const legacy=live&&params.has('first')
     let seed=Number(params.get('agents'))||Math.floor(Math.random()*1000000)
     let match=live?round(seed,legacy):null,summary='Live · Hiders preparing'
@@ -73,6 +79,19 @@ function Arena(){
       $('#mode').textContent='New layout'
     }
     let world=match?.view??create(),time=0,manual=false,selected=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches
+    let sim
+    function enablePhysics(){
+      if(sim)return
+      // Passing control from a scripted frame releases its kinematic grips.
+      for(const a of world.actors)if(a.held){a.held.held=null;a.held=null}
+      sim=physics(world)
+    }
+    function setupPreview(){
+      Object.assign(world.actors[0],{x:-5.4,z:-.35,heading:-Math.PI/2})
+      enablePhysics()
+      if(!manual)sim.action(world.actors[0],'grab')
+    }
+    if(preview)setupPreview()
     const objects=furniture(g,world.pieces)
     const dragons=world.actors.map(a=>dragon(g,a.id,shade,asset))
     if(live&&!legacy)for(const d of dragons)d.root.scale.setScalar(.86)
@@ -84,23 +103,26 @@ function Arena(){
     function reset(){
       if(live)match=round(seed,legacy)
       world=match?.view??create();time=0;until=0;pressed.clear()
-      dragons.forEach((d,i)=>{d.resetPose();d.root.rotation.y=world.actors[i].heading})
+      sim=null
+      if(preview)setupPreview()
+      else if(manual)enablePhysics()
+      dragons.forEach((d,i)=>{d.resetPose();d.root.scale.setScalar(sim ? .83 : live&&!legacy ? .86 : 1);d.root.rotation.y=world.actors[i].heading})
       gl.shadowMap.needsUpdate=true
       invalidate()
     }
     function key(k){
       if(!manual||paused)return
-      if(k==='Tab'){selected=(selected+1)%4;until=0;return}
-      const command={e:'grab',l:'lock',r:'rotate'}[k]
+      if(k==='Tab'){sim.release(world.actors[selected]);selected=(selected+1)%4;until=0;return}
+      const command={e:'grab',l:'lock'}[k]
       if(command){
-        message=act(world,world.actors[selected],command)
+        message=sim.action(world.actors[selected],command)
         until=time+1.25
       }else pressed.add(k)
     }
     const normalize=e=>e.key.length===1?e.key.toLowerCase():e.key
     function down(e){
       const k=normalize(e)
-      if(!manual||!['w','a','s','d','e','r','l','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k))return
+      if(!manual||!['w','a','s','d','e','q','r','l','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k))return
       e.preventDefault()
       if(!e.repeat)key(k)
     }
@@ -123,10 +145,11 @@ function Arena(){
     $('#mode').onclick=()=>{
       if(live){seed++;reset();pause(false);return}
       manual=!manual
+      if(manual)enablePhysics()
       $('aside').hidden=!manual
       $('#mode').textContent=manual?'Watch demo':'Take control'
       $('#reset').textContent=manual?'Reset':'Replay'
-      $('#help').textContent=manual?'WASD to move · E grab · L lock · R turn':'Drag to rotate · Scroll to zoom'
+      $('#help').textContent=manual?'WASD move · E grab · Q/R turn while held · L lock':'Drag to rotate · Scroll to zoom'
       if(!manual)reset()
       pause(false)
     }
@@ -135,11 +158,14 @@ function Arena(){
       const x=dir('d','ArrowRight')-dir('a','ArrowLeft')
       const z=dir('s','ArrowDown')-dir('w','ArrowUp')
       const angle=controls.getAzimuthalAngle(),c=Math.cos(angle),s=Math.sin(angle)
-      const distance=dt*3.6/Math.max(1,Math.hypot(x,z))
-      world.actors.forEach((a,i)=>{
-        const step=i===selected?distance:0
-        move(world,a,(x*c+z*s)*step,(z*c-x*s)*step,dt)
-      })
+      const speed=4.6/Math.max(1,Math.hypot(x,z))
+      sim.step(dt,{[selected]:{x:(x*c+z*s)*speed,z:(z*c-x*s)*speed,turn:Number(pressed.has('r'))-Number(pressed.has('q'))}})
+    }
+    function showcase(dt){
+      if(time>=2.64)sim.release(world.actors[0])
+      const pull=time>.7&&time<2.45
+      sim.step(dt,{0:{x:pull?3.8:0,z:pull ? .35 : 0,turn:time>1.95&&time<2.64?1:0}})
+      summary=time<.7?'Grabbing the end':time<1.95?'Pulling the hedge':time<2.64?'Turning the hedge':'Released · coasting to rest'
     }
     function frame(delta){
       const dt=Math.min(live&&!legacy ? .125 : .05,delta)
@@ -147,20 +173,23 @@ function Arena(){
       if(!paused){
         time+=dt
         if(live&&time>=match.duration){seed++;reset()}
-        if(!live&&!manual&&time>=26)reset()
+        if(!live&&!manual&&time>=(preview?5.3:26))reset()
         if(manual)input(dt)
+        else if(preview)showcase(dt)
         else if(live)summary=match.sample(time)
         else script(world,time,dt)
         invalidate()
       }
       const who=world.actors[selected]
-      const title=live?summary:manual?(time<until?message:(who.team==='blue'?'Hider ':'Seeker ')+(1+selected%2)+(who.held?' · Holding '+(who.held.stair?'stairs':'hedge'):'')):beats.findLast(([at])=>time>=at)[1]
+      if(sim)for(const d of dragons)d.root.scale.setScalar(.83)
+      const title=live||(preview&&!manual)?summary:manual?(time<until?message:(who.team==='blue'?'Hider ':'Seeker ')+(1+selected%2)+(who.held?' · Holding '+(who.held.stair?'stairs':'hedge'):'')):beats.findLast(([at])=>time>=at)[1]
       if($('#status').textContent!==title)$('#status').textContent=title
       world.pieces.forEach((p,i)=>{
         const {root,icon,locks}=objects[i]
-        if(root.position.x!==p.x||root.position.z!==p.z||root.rotation.y!==p.angle*Math.PI/2)gl.shadowMap.needsUpdate=true
+        const yaw=p.yaw??p.angle*Math.PI/2
+        if(root.position.x!==p.x||root.position.z!==p.z||root.rotation.y!==yaw)gl.shadowMap.needsUpdate=true
         root.position.set(p.x,0,p.z)
-        root.rotation.y=p.angle*Math.PI/2
+        root.rotation.y=yaw
         icon.visible=!!p.lock
         if(p.lock)icon.material=locks[p.lock]
         root.children[0].material.emissive.setHex(p.held?0x463312:0)
@@ -170,11 +199,11 @@ function Arena(){
       world.actors.forEach((a,i)=>{
         const d=dragons[i]
         const elapsed=paused?0:dt
-        const climbing=world.pieces.find(p=>p.stair&&Math.abs(a.x-p.x)<p.w/2&&Math.abs(a.z-p.z)<p.d/2)
+        const climbing=world.pieces.find(p=>p.stair&&(sim?local(p,a).gap===0:Math.abs(a.x-p.x)<p.w/2&&Math.abs(a.z-p.z)<p.d/2))
         let y=a.y
-        if(climbing&&a.y<=level(climbing,a.x,a.z)+.001){
-          const along=[climbing.z-a.z,climbing.x-a.x,a.z-climbing.z,a.x-climbing.x][climbing.angle]
-          y=Math.min(height,(along+1.8)*height/3.6+.14)
+        if(climbing&&(sim||a.y<=level(climbing,a.x,a.z)+.001)){
+          const along=sim?-local(climbing,a).z:[climbing.z-a.z,climbing.x-a.x,a.z-climbing.z,a.x-climbing.x][climbing.angle]
+          y=Math.max(a.y-.16,Math.min(height,(along+1.8)*height/3.6+.14))
         }
         d.root.position.set(a.x,y,a.z)
         d.heading=a.heading
@@ -183,7 +212,7 @@ function Arena(){
         const gait=live&&!legacy?Math.min(a.speed,3.65):a.speed
         d.pose(time,elapsed,gait,!manual&&time>=23.2&&d.seeker,!manual&&time<(live?2:12.5)&&d.seeker,!live&&!manual&&!d.seeker&&time>=12.3&&time<21)
         if(climbing){
-          const tilt=.38*Math.cos(a.heading-climbing.angle*Math.PI/2)
+          const tilt=.38*Math.cos(a.heading-(climbing.yaw??climbing.angle*Math.PI/2))
           d.back.rotation.x+=tilt
           for(const paw of d.paws)paw.position.y-=tilt*paw.position.z
         }
