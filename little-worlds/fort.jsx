@@ -94,7 +94,8 @@ function Arena(){
     function setupPreview(){
       if(joining){
         world.pieces[3].x=-5.1
-        Object.assign(world.actors[0],{x:-5.1,z:2.65,heading:0})
+        world.pieces[5].x=-8.4
+        Object.assign(world.actors[0],{x:-5.1,z:5.95,heading:Math.PI})
       }else Object.assign(world.actors[0],{x:-5.4,z:-.35,heading:-Math.PI/2})
       enablePhysics()
       if(!manual)sim.action(world.actors[0],'grab')
