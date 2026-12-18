@@ -109,15 +109,15 @@ export function dragon(parent,index,shade,template){
     root.rotation.y+=delta*(1-Math.exp(-dt*12))
     lag+=(T.MathUtils.clamp(delta,-.8,.8)-lag)*(1-Math.exp(-dt*5))
     const peek=crouch*Math.max(0,Math.sin(t*2.8+index))**4
-    body.position.y=.48+.012*breath+.051*run*Math.abs(stride)+.32*hop-.108*crouch+.074*peek-.095*droop
-    body.rotation.x=.055*run+.092*crouch+.145*droop-.16*hop
+    body.position.y=.48+.012*breath+.051*run*Math.abs(stride)+.32*hop-.108*crouch+.074*peek-.217*droop
+    body.rotation.x=.055*run+.092*crouch+.235*droop-.16*hop
     body.rotation.z=.085*stride*run+.018*breath
-    head.rotation.x=-.23-.06*run-.15*peek+.43*droop-.16*hop+.04*breath
-    head.rotation.y=(.18+.24*peek+.19*run*Number(seeker)) * Math.sin(t*2.2+index)
+    head.rotation.x=-.23-.06*run-.15*peek+.57*droop-.16*hop+.04*breath
+    head.rotation.y=(1-droop)*(.18+.24*peek+.19*run*Number(seeker)) * Math.sin(t*2.2+index)
     head.rotation.z=.055*breath
     eyes.scale.y=waiting||actor.caught ? .1 : 1-.94*Math.max(0,Math.cos(t*2.13+index*3))**96
-    rudder.rotation.y=-lag*.55+.29*Math.sin(t*3.4+index)+run*.21*Math.sin(phase-.8)
-    tip.rotation.y=-lag*.47+.49*Math.sin(t*3.4+index-.73)
+    rudder.rotation.y=(1-droop)*(-lag*.55+.29*Math.sin(t*3.4+index)+run*.21*Math.sin(phase-.8))+.24*droop
+    tip.rotation.y=(1-droop)*(-lag*.47+.49*Math.sin(t*3.4+index-.73))+.41*droop
     tip.rotation.x=.13*breath+.34*hop
     rudder.rotation.x=.09*breath-.18*droop+.16*hop
     // Opposite paws plant together. The interpolated weights bend each ankle
@@ -127,12 +127,12 @@ export function dragon(parent,index,shade,template){
       const cycle=(phase/(2*Math.PI)+(i===0||i===3 ? .5 : 0))%1
       const swing=Math.max(0,(cycle-.5)*2)
       const reach=cycle<.5 ? 1-4*cycle : -Math.cos(Math.PI*swing)
-      paw.position.z=(end<0?-.302:.26)+reach*.203*Math.min(1,run*1.6)
+      paw.position.z=end*.182*droop+(end<0?-.302:.26)+reach*.203*Math.min(1,run*1.6)
       paw.position.y=.09+.124*run*Math.sin(Math.PI*swing)+hop*(.32+.055*end)
-      paw.rotation.x=-.21*run*Math.sin(Math.PI*swing)
+      paw.rotation.x=-end*.8*droop-.21*run*Math.sin(Math.PI*swing)
     })
     for(const {side,wing} of wings){
-      wing.rotation.y=side*(.55+.65*crouch-.24*run-.26*joy)
+      wing.rotation.y=side*(.55+.66*droop+.65*crouch-.24*run-.26*joy)
       wing.rotation.x=-.34
       wing.rotation.z=side*(-.12+.055*breath+.15*stride*run-.72*droop+joy*.64*Math.sin(t*17))
     }

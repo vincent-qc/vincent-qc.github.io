@@ -1,0 +1,28 @@
+import {policy,pursuit,planQuad} from './policy.mjs'
+import {match,flood} from './arena.mjs'
+import {readFileSync} from 'node:fs'
+const [builder='quad',hunter=builder,base=1300000,n=96,mode]=process.argv.slice(2)
+const load=name=>JSON.parse(readFileSync(new URL(name+'.json',import.meta.url)))
+const build=policy(load(builder)),seek=pursuit(load(hunter))
+const stats=[]
+for(let i=0;i<+n;i++){
+  const seed=+base+i,g=match(seed,11)
+  const start=performance.now()
+  const plan=mode==='plan'?planQuad(seed,build):null
+  const latency=performance.now()-start
+  for(let t=0;t<100;t++){
+    if(t%20===0)g.choose(plan?.[t/20]??[0,1].map(id=>build(g.observe(id))))
+    g.step()
+  }
+  const f=flood(g.w,.2),leak=g.exposure(f),joins=g.joins()
+  let first=400
+  while(g.t<400&&g.found<2){
+    if((g.t-100)%30===0)g.hunt.choose(seek(g.hunt.observe()))
+    g.step()
+    if(g.found)first=Math.min(first,g.t)
+  }
+  stats.push({seed,latency,leak,joins,closed:+f.closed,found:g.found,survival:g.hidden/300,first,last:g.t})
+}
+const avg=k=>stats.reduce((s,r)=>s+r[k],0)/stats.length
+console.log(JSON.stringify({builder,hunter,...Object.fromEntries(['latency','leak','joins','closed','found','survival'].map(k=>[k,avg(k)])),
+  wins:stats.filter(r=>r.found<2).length,examples:stats.filter(r=>r.last-r.first>=50&&r.found===2).slice(0,2),best:stats.sort((a,b)=>a.leak-b.leak)[0]}))

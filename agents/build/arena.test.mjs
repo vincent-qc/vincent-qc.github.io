@@ -1,3 +1,5 @@
+import {search} from './search.mjs'
+import {steering} from './steering.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {placements,yawError} from "./placement.mjs"
@@ -166,30 +168,31 @@ test('Quad draws four valid gardens and always leaves the crossing clear',()=>{
     const {w}=layout(seed,11)
     counts.add(w.pieces.length)
     assert.equal(w.actors.length,3)
-    assert.ok(w.pieces.length>=2&&w.pieces.length<=8)
+    assert.ok(w.pieces.length>=2&&w.pieces.length<=6)
+    assert.equal(w.ramps.length,1)
     assert.ok(!flood(w,.2,false).closed)
     for(const sx of [-1,1])for(const sz of [-1,1]){
       const inside=p=>sx*p.x>0&&sz*p.z>0
       const walls=w.stones.filter(inside),hedges=w.pieces.filter(inside)
-      assert.equal(walls.length+hedges.length,2)
+      assert.equal(walls.length+hedges.length,inside(w.ramps[0])?0:2)
       if(walls.length===2)assert.notEqual(walls[0].yaw,walls[1].yaw)
       if(hedges.length===1)assert.ok(hedges[0].width<=2.8)
       if(hedges.length===2)assert.ok(hedges.every(p=>p.width>=3.6))
     }
-    for(const p of [...w.stones,...w.pieces]){
+    for(const p of [...w.stones,...w.pieces,...w.ramps]){
       assert.ok(Math.abs(p.x)-(p.yaw?p.depth:p.width)/2>2.5)
       assert.ok(Math.abs(p.z)-(p.yaw?p.width:p.depth)/2>2.5)
       for(const a of w.actors)assert.ok(local(p,a).gap>=1.24)
       for(const q of w.pieces)if(q!==p)assert.ok(clearance(p,q)>0)
     }
   }
-  assert.deepEqual(counts,new Set([2,3,4,5,6,7,8]))
+  assert.deepEqual(counts,new Set([2,3,4,5,6]))
 })
 
 test('Quad policy and replay handle every hedge count',()=>{
-  const params=JSON.parse(readFileSync(new URL('./placement.json',import.meta.url)))
+  const params=JSON.parse(readFileSync(new URL('./quad.json',import.meta.url)))
   const seen=new Set()
-  for(let seed=0;seed<500&&seen.size<7;seed++){
+  for(let seed=0;seed<500&&seen.size<5;seed++){
     const round=builderRound(seed,params,11)
     const n=round.view.pieces.length
     if(seen.has(n))continue
@@ -198,22 +201,21 @@ test('Quad policy and replay handle every hedge count',()=>{
     round.sample(20)
     for(const p of round.view.pieces)assert.ok(Number.isFinite(p.x+p.z+p.yaw))
   }
-  assert.equal(seen.size,7)
+  assert.equal(seen.size,5)
 })
 
 test('the Quad wedge carries the seeker smoothly onto either wall type',()=>{
-  const actor=policy(JSON.parse(readFileSync(new URL('./placement.json',import.meta.url))))
-  for(const [seed,fixed] of [[1202,true],[1211,false]]){
-    const g=match(seed,11),r=g.w.ramps[0],a=g.w.actors[2]
-    assert.equal(r.width,1.8)
-    assert.equal(r.depth,r.width)
-    const landing=[...g.w.stones,...g.w.pieces].find(p=>p.x===r.x&&p.z===7.55)
-    assert.equal(!!landing.fixed,fixed)
-    assert.equal(landing.depth,.95)
+  for(const fixed of [true,false]){
+    const {w}=layout(1202,11),r=w.ramps[0],a=w.actors[2]
+    Object.assign(a,{x:0,z:3})
+    Object.assign(r,{x:0,z:0,yaw:0})
+    const landing={fixed,width:3.8,depth:.95,w:3.8,d:.95,x:0,z:-1.375,yaw:0,angle:0}
+    w.stones=fixed?[landing]:[]
+    w.pieces=fixed?[]:[landing]
+    const sim=physics(w)
     let slope=0,onWall=false
-    for(let t=0;t<130;t++){
-      if(t<100&&t%20===0)g.choose([0,1].map(i=>actor(g.observe(i))))
-      g.step()
+    for(let t=0;t<18;t++){
+      sim.step(.1,{2:{z:-4.4}})
       const q=local(r,a)
       if(!q.gap&&a.y>.1){
         assert.ok(Math.abs(a.y-(r.depth/2-q.z))<.01)
@@ -227,7 +229,7 @@ test('the Quad wedge carries the seeker smoothly onto either wall type',()=>{
   }
 })
 
-test('the wedge can be grabbed, carried and locked separately from hedges',()=>{
+test('the wedge can be carried but never locked',()=>{
   const {w}=layout(1202,11),p=w.ramps[0],a=w.actors[2]
   Object.assign(a,{x:p.x-Math.sign(p.x)*2.2,z:p.z})
   const sim=physics(w),x=p.x
@@ -235,6 +237,85 @@ test('the wedge can be grabbed, carried and locked separately from hedges',()=>{
   assert.equal(a.held,p)
   sim.step(.75,{2:{x:-Math.sign(p.x)*4}})
   assert.ok(Math.abs(p.x-x)>1)
+  assert.equal(sim.legal(a)[3],false)
+  assert.equal(sim.action(a,'lock'),'Ramps cannot lock')
+  assert.equal(a.held,p)
+  sim.release(a)
+  assert.equal(p.lock,null)
+})
+
+test('a found hider stays fixed and solid when pushed from either side',()=>{
+  const {w}=layout(1200,11)
+  w.stones=[];w.pieces=[];w.ramps=[]
+  const [first,other,seeker]=w.actors
+  Object.assign(first,{x:0,z:0})
+  Object.assign(other,{x:0,z:-4})
+  Object.assign(seeker,{x:0,z:4})
+  const sim=physics(w)
+  sim.freeze(first)
+  for(let t=0;t<30;t++){
+    sim.step(.1,{0:{x:5},1:{z:4},2:{z:-4}})
+    assert.equal(first.x,0)
+    assert.equal(first.z,0)
+    for(const a of [seeker,other])assert.ok(Math.hypot(a.x,a.z)>2.27)
+  }
+})
+
+test('after a first sighting the seeker routes around the frozen hider to the next',()=>{
+  const {w}=layout(1200,11)
+  w.stones=[];w.pieces=[];w.ramps=[]
+  const [first,other,seeker]=w.actors
+  Object.assign(first,{x:0,z:0})
+  Object.assign(other,{x:0,z:-6})
+  Object.assign(seeker,{x:0,z:4})
+  const sim=physics(w)
+  const hunt=search(w,sim,()=>({}),steering(w,{x:0,z:0}))
+  assert.ok(hunt.detect())
+  assert.ok(first.found&&!other.found)
+  assert.equal(hunt.observe()[6],1)
+  assert.equal(hunt.observe()[10],0)
+  assert.ok(flood(w).waypoint())
+  for(let t=0;t<100&&!other.found;t++){
+    sim.step(.1,{2:hunt.move(t,()=>flood(w))})
+    hunt.detect()
+  }
+  assert.ok(other.found)
+  assert.equal(first.x,0)
+  assert.equal(first.z,0)
+  assert.equal(hunt.detect(),false)
+})
+
+test('Quad end joins cap a small sight gap against stone without moving the wall',()=>{
+  const {w}=layout(1200,11)
+  const p={x:-2.48,z:0,width:3.8,w:3.8,depth:.95,d:.95,yaw:0,angle:0,lightweight:true,lock:null}
+  w.pieces=[p]
+  w.ramps=[]
+  w.stones=[{fixed:true,x:1.9,z:0,width:3.8,depth:.95,yaw:0}]
+  const a=w.actors[0]
+  Object.assign(a,{x:-2,z:-1.7})
+  const sim=physics(w)
+  const eye={x:-.25,y:0,z:-3},target={x:-.25,y:0,z:3}
+  assert.ok(visible(w,eye,target))
   assert.equal(sim.action(a,'lock'),'Locked')
-  assert.equal(p.lock,'orange')
+  assert.equal(w.stones[0].x,1.9)
+  assert.ok(!visible(w,eye,target))
+})
+
+test('the replay preserves individual captures through the end of a round',()=>{
+  const weights=JSON.parse(readFileSync(new URL('./quad.json',import.meta.url)))
+  for(let seed=0;seed<40;seed++){
+    const round=builderRound(seed,weights,11)
+    for(let t=10;t<20;t+=.1){
+      const status=round.sample(t)
+      if(!status.includes('1/2 found'))continue
+      const body=round.view.actors.find(a=>a.found)
+      const {x,z}=body
+      round.sample(20)
+      assert.ok(body.found)
+      assert.ok(Math.hypot(body.x-x,body.z-z)<.45)
+      assert.ok(round.view.actors[2].found===false)
+      return
+    }
+  }
+  assert.fail('No single-capture frame')
 })

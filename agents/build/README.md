@@ -1,5 +1,35 @@
 # Base-building experiment
 
+## The Quad
+
+[Play the Quad](http://127.0.0.1:5188/?build=1211&layout=quad) uses stage 11. One random quadrant contains only a movable 45-degree timber wedge. Neither team can lock it. Each other quadrant draws a stone corner, two parallel hedges, or stone with a short hedge. Quad hedges are 0.95 units thick. The generator enforces two to six hedges, clear walks at spawn and an open approach.
+
+During the ten-second setup the blue dragons select hedge jobs. The last two seconds are for finishing carries and taking cover. The orange dragon has thirty seconds to spot both hiders. A single clear sighting within 8.5 units counts. A found dragon lies down and becomes a static solid body. The remaining dragon can still seek cover. Finding both ends the round early. The viewer shows the search at triple speed.
+
+### Training
+
+The hiders share an attention policy over padded, masked hedge observations. PPO starts from placement.json with reduced action-head scale. The seeker starts from a fresh network and chooses pursuit, one of four flanks, or ramp use every three simulated seconds. It has access to relative positions of unseen targets. Route planning, collision handling, grasping, close-range alignment, ramp handling and taking cover use programmed controllers. The learned actions select these skills. Ramp use is optional.
+
+Hider rewards combine survival, capture penalties, ground path closure, connected endpoints and the change in sightline exposure from up to 48 reachable viewpoints around the home garden. Automatic alignment rejects poses that would displace another solid. Sampled exposure is an estimate and cannot guarantee every gap is sealed.
+
+Run from this directory with Node, PyTorch, NumPy and the existing physics dependencies.
+
+```sh
+python quad_train.py
+python select_quad.py
+node quad_eval.mjs quad quad 1500000 192 plan
+node quad_eval.mjs placement quad 1500000 192
+node --test arena.test.mjs
+```
+
+Training uses 160 updates of 96 rounds, beginning with seed 1210000. Selection compares snapshots every 20 updates against fixed opponents on 128 validation seeds from 1320000. It writes the selected pair to quad.json. Evaluation uses 192 disjoint seeds starting at 1450000. The original placement.json supplies the comparison hider or direct pursuit baseline when used as the seeker.
+
+The selected pair uses builder update 160 and seeker update 20. The viewer compares four build plans from the builder (one greedy and three seeded samples). It scores each at release using ground closure, connected ends and sampled sightlines. It never simulates future pursuit during selection. This took about 33 ms per round in local Node testing.
+
+On a fresh set of 192 maps starting at 1500000 against the same trained seeker, the original builder had 47.5% sampled exposure, 0.50 connected ends per map, 2 ground closures and 17 wins. The retrained builder with plan selection had 31.7% exposure, 0.73 connected ends, 8 ground closures and 4 wins. The seeker still dominates. The geometry improvements have not translated to more hider wins.
+
+## Other building modes
+
 [Cycle through five layouts](http://127.0.0.1:5188/?build=880000&layout=mixed)
 
 Two blue hiders share a PPO policy with self-attention over five hedge tokens. No stairs are spawned. The hedges are 0.8 units thick and 1.8 units tall. Each starts with a randomized length, position and yaw. Ring starts place five loose hedges around the team. Scattered starts sample positions and orientations independently with rejection for overlap, starting clearance and arena bounds. The current demo scales proposed lengths by 0.85 before collision checks. Ranges are 3.315–6.29 in ring and scattered starts, 2.89–4.76 in rows and 3.06–6.63 elsewhere.
@@ -8,15 +38,7 @@ Every two seconds each hider can wait or select a hedge. For each hedge it can c
 
 A feedback controller approaches, grabs, translates and turns the piece with the existing physics commands. It chooses the shorter rotation modulo 180 degrees. Long carries can span two decision periods. During the second period the carrier finishes its current job and ignores fresh requests. The controller locks at the target or timeout if in reach. These are high-level actions. The choice of center, motor skills, locking, evasion and seeker behavior are programmed. This experiment does not establish that primitive movement or a general fort-building strategy emerged independently.
 
-The hiders have ten seconds to build. For thirty seconds a scripted seeker follows a shortest ground route through unlocked pieces and patrols when cut off. Hiders flee if seen. The search runs at triple speed in the viewer. Visibility and reachability differ because a sightline can pass through a gap smaller than a dragon.
-
-## The Quad
-
-[The Quad](http://127.0.0.1:5188/?build=1211&layout=quad) uses stage 11. Each quadrant draws a fixed stone corner, two parallel hedges, or a stone wall with a short hedge. The generator retries if there are fewer than two movable hedges in total or both hiders start enclosed. Both paths stay clear at spawn. Hiders start in one northern garden and the seeker starts on the southern walk. Browser inference accepts two to eight hedge tokens. The existing weights were trained on five. The fixed-size training worker still targets stages 1–10.
-
-[Stone landing](http://127.0.0.1:5188/?build=1202&layout=quad) · [Hedge landing](http://127.0.0.1:5188/?build=1211&layout=quad)
-
-Quad hedges match the 0.95-unit stone wall thickness. A separate movable timber wedge has a 1.8-unit square footprint and a 45-degree slope. It spawns against a southern wall. The scripted seeker approaches and climbs it if the landing is still present. The viewer plays the first three seconds of pursuit at normal speed and the remaining search at triple speed. Hider inference still considers only the hedges. Path closure metrics describe ground routes.
+The hiders have ten seconds to build. For thirty seconds a scripted seeker follows a shortest ground route through unlocked pieces and patrols when cut off. Found hiders stay in place. The search runs at triple speed in the viewer. Visibility and reachability differ because a sightline can pass through a gap smaller than a dragon.
 
 ## Fixed sandstone walls
 

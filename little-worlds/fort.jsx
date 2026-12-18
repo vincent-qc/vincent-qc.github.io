@@ -40,7 +40,7 @@ const stageFor=seed=>mode==='mixed'?6+Math.abs(Math.floor(seed))%5:4+modes.index
 const trained=building||query.has('agents')&&!query.has('first')&&!query.has('linear')
 const openPolicy=trained&&query.has('open')&&!query.has('previous')
 function LearnedArena(){
-  const file=building?'placement.json':openPolicy?(query.has('scratch')?'open.bin':'bootstrap.bin'):'actors.bin'
+  const file=building?(mode==='quad'?'quad.json':'placement.json'):openPolicy?(query.has('scratch')?'open.bin':'bootstrap.bin'):'actors.bin'
   const weights=useLoader(T.FileLoader,file,loader=>loader.setResponseType('arraybuffer'))
   return <Arena weights={building?JSON.parse(new TextDecoder().decode(weights)):weights}/>
 }
@@ -284,13 +284,13 @@ function Arena({weights}){
         }
         d.root.position.set(a.x,y,a.z)
         d.heading=a.heading
-        d.caught=(!manual&&time>=23.2||trained&&summary.startsWith('Seeker'))&&!d.seeker
+        d.caught=building?!!a.found:(!manual&&time>=23.2||trained&&summary.startsWith('Seeker'))&&!d.seeker
         // Cap the running cadence instead of cycling the paws five times per second.
         const gait=live&&!legacy?Math.min(a.speed,3.65):a.speed
-        d.pose(time,elapsed,gait,(!manual&&time>=23.2||trained&&summary.startsWith('Seeker'))&&d.seeker,
+        d.pose(time,elapsed,gait,(!live&&!manual&&time>=23.2||trained&&summary.startsWith('Seeker'))&&d.seeker,
           !manual&&(trained?summary.startsWith('Building'):time<(live?2:12.5))&&d.seeker,
           !d.seeker&&(trained?summary.startsWith('Cover ready'):!live&&!manual&&time>=12.3&&time<21))
-        if(climbing){
+        if(climbing&&!a.found){
           const tilt=(climbing.wedge ? .7 : .38)*Math.cos(a.heading-(climbing.yaw??climbing.angle*Math.PI/2))
           d.back.rotation.x+=tilt
           for(const paw of d.paws)paw.position.y-=tilt*paw.position.z

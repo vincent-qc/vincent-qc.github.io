@@ -34,14 +34,14 @@ function joins(p,pieces){
     if(p===q||q.stair||q.held)continue
     const turns=Math.round((p.yaw-q.yaw)/quarter)
     const yaw=q.yaw+turns*quarter
-    if(Math.abs(yaw-p.yaw)>Math.PI/(p.lightweight?14:24))continue
+    if(Math.abs(yaw-p.yaw)>Math.PI/(p.lightweight?9:24))continue
     const {x,z}=local(q,p)
     const w=turns%2?p.depth:p.width,d=turns%2?p.width:p.depth
     const c=Math.cos(q.yaw),s=Math.sin(q.yaw)
     function offer(u,v){
       const distance=Math.hypot(x-u,z-v)
-      if(distance>(p.lightweight ? .68 : .36))return
-      options.push({x:q.x+u*c+v*s,z:q.z-u*s+v*c,yaw,distance})
+      if(distance>(p.lightweight ? .94 : .36))return
+      options.push({x:q.x+u*c+v*s,z:q.z-u*s+v*c,yaw,distance,anchored:!!(q.fixed||q.lock)})
     }
     for(const axis of [0,1]){
       const [along,across,span,thickness,other,breadth]=axis?
@@ -53,6 +53,10 @@ function joins(p,pieces){
       const edge=Math.sign(across)*offset
       const cross=straight?0:Math.abs(across-edge)<.25?edge:clamp(across,offset)
       const end=Math.sign(along||1)*reach
+      if(p.lightweight&&!straight&&Math.abs(across-edge)<.8){
+        if(axis)offer(edge,end)
+        else offer(end,edge)
+      }
       if(axis)offer(cross,end)
       else offer(end,cross)
     }
@@ -109,6 +113,7 @@ export function physics(world){
       const yaw=goal.yaw+Math.round((p.yaw-goal.yaw)/Math.PI)*Math.PI
       if(Math.abs(yaw-p.yaw)<.26)poses.unshift({...goal,yaw})
     }
+    if(p.lightweight)poses.sort((a,b)=>Number(!!b.anchored)-Number(!!a.anchored))
     for(const pose of poses){
       const probe=box(pose.x,pose.z,...core(p),{angle:-pose.yaw})
       if(probe.vertices.some(v=>Math.max(Math.abs(v.x),Math.abs(v.y))>(limit-.11)*scale))continue

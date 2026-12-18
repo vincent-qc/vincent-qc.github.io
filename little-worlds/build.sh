@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
-cp ../agents/build/placement.json ../agents/recurrent/bootstrap.bin ../agents/recurrent/open.bin ../agents/recurrent/actors.bin index.html gallery.html body.glb "$1/"
+cp ../agents/build/quad.json ../agents/build/placement.json ../agents/recurrent/bootstrap.bin ../agents/recurrent/open.bin ../agents/recurrent/actors.bin index.html gallery.html body.glb "$1/"
 export NODE_PATH="$PWD/../old/node_modules"
 ../old/node_modules/.bin/esbuild app=main.jsx fort=fort.jsx --bundle --jsx=automatic --minify --outdir="$1"

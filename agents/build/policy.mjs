@@ -1,4 +1,5 @@
-import {match,dim,options,period,prep,end,flood} from './arena.mjs'
+import {rng} from '../game.mjs'
+import {match,flood,dim,options,period,prep,end} from './arena.mjs'
 import {affine} from '../recurrent/inference.mjs'
 
 export function policy(weights){
@@ -9,7 +10,7 @@ export function policy(weights){
   }
   const emb=layer('emb'),query=layer('q'),key=layer('k'),fc=layer('fc'),head=layer('head'),wait=layer('wait')
   const count=weights["head.bias"].length
-  return obs=>{
+  return (obs,random)=>{
     const rows=Array.from({length:obs.length/dim},(_,i)=>emb(obs.slice(i*dim,(i+1)*dim)).map(Math.tanh))
     const keys=rows.map(key),mean=new Float32Array(24),scores=[]
     rows.forEach((e,i)=>{
@@ -22,25 +23,66 @@ export function policy(weights){
       scores.push(...(obs[i*dim+10]?Array(count).fill(-Infinity):head(y)))
     })
     scores.push(wait(mean)[0])
-    const id=scores.indexOf(Math.max(...scores))
+    const max=Math.max(...scores)
+    let id=scores.indexOf(max)
+    if(random){
+      const masses=scores.map(x=>Math.exp((x-max)/1.2))
+      let threshold=random()*masses.reduce((a,b)=>a+b)
+      id=masses.findIndex(x=>(threshold-=x)<0)
+    }
     return Math.floor(id/count)*options+id%count
   }
 }
 
+export function pursuit(weights){
+  if(!weights['hunt.enc.weight'])return ()=>0
+  const layer=name=>{
+    const m=Float32Array.from(weights[name+'.weight'].flat())
+    const b=Float32Array.from(weights[name+'.bias'])
+    return x=>affine(m,b,x)
+  }
+  const enc=layer('hunt.enc'),action=layer('hunt.action')
+  return obs=>{
+    const logits=action(enc(obs).map(Math.tanh))
+    return logits.indexOf(Math.max(...logits))
+  }
+}
+
+// Compare only build-phase outcomes. No future pursuit is simulated.
+export function planQuad(seed,act){
+  const random=rng(seed^739603)
+  let best=-Infinity,plan
+  for(let i=0;i<4;i++){
+    const g=match(seed,11),candidate=[]
+    while(g.t<prep){
+      const actions=[0,1].map(id=>act(g.observe(id),i?random:null))
+      candidate.push(actions)
+      g.choose(actions)
+      for(let j=0;j<period;j++)g.step()
+    }
+    const paths=flood(g.w,.2)
+    const score=Number(paths.closed)+.16*g.joins()-2*g.exposure(paths)
+    if(score>best){best=score;plan=candidate}
+  }
+  return plan
+}
+
 export function builderRound(seed,weights,stage){
   const sim=match(seed,stage),act=policy(weights)
+  const plan=stage===11?planQuad(seed,act):null
+  const pursue=pursuit(weights)
   const objects=w=>[...w.actors,...w.pieces,...(w.ramps??[])]
   const view=structuredClone(sim.w),src=objects(sim.w),dst=objects(view)
   const prev=src.map(x=>({...x}))
-  const climb=sim.w.ramps?.length?3:0
-  let sealed=false
+  let finish=22
   function sample(time){
-    const frame=Math.min(end,time<=10+climb?time*10:prep+10*climb+30*(time-10-climb))
+    const frame=Math.min(end,time<=10?time*10:prep+30*(time-10))
     while(sim.t<Math.ceil(frame)){
       src.forEach((o,i)=>Object.assign(prev[i],o))
-      if(sim.t<prep&&sim.t%period===0)sim.choose([0,1].map(i=>act(sim.observe(i))))
+      if(sim.t<prep&&sim.t%period===0)sim.choose(plan?.[sim.t/period]??[0,1].map(i=>act(sim.observe(i))))
+      if(sim.t>=prep&&(sim.t-prep)%30===0)sim.hunt.choose(pursue(sim.hunt.observe()))
       sim.step()
-      if(sim.t===prep)sealed=flood(sim.w,.2).closed
+      if(sim.found===2)finish=Math.min(finish,10+(sim.t-prep)/30+2)
     }
     const u=frame-sim.t+1
     dst.forEach((out,i)=>{
@@ -49,17 +91,16 @@ export function builderRound(seed,weights,stage){
       if(i<3){
         out.speed=frame>=end?0:Math.hypot(b.x-a.x,b.z-a.z)*10
         out.heading=b.heading
+        out.found=!!b.found
       }else{
         out.held=!!b.held
         out.lock=b.lock
       }
     })
     if(sim.t<=prep)return 'Building · '+sim.w.pieces.filter(p=>p.lock).length+'/'+sim.w.pieces.length+' locked'
-    if(sim.t<prep+10*climb&&sim.w.actors[2].y>.05)return 'Climbing the ramp'
-    const fraction=sim.hidden/Math.max(1,sim.t-prep)
-    const status=sim.t>=end?(fraction>.5?'Hiders win':fraction<.5?'Seeker wins':'Draw'):
-      (sealed?'Path blocked at release':'Path open at release')
-    return status+' · '+Math.round(100*fraction)+'% hidden'
+    if(sim.found===2)return 'Seeker wins · 2/2 found'
+    if(sim.t>=end)return 'Hiders win · '+(2-sim.found)+' still hidden'
+    return 'Searching · '+sim.found+'/2 found'
   }
-  return {view,sample,duration:22+climb*2/3}
+  return {view,sample,get duration(){return finish}}
 }

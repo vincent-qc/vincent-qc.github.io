@@ -31,6 +31,17 @@ export function gardenPlacements(center){
   return (p,pieces,reserved,rank)=>{
     const side={x:inner,z:front+.475-p.width/2,yaw:Math.PI/2,slot:1}
     const face={x:inner+sign*(.38+p.width/2),z:front,yaw:0,slot:0}
+    // Reference the actual end of a previously placed hedge, including
+    // any offset from its nominal location caused by collisions.
+    const anchor=pieces.find(q=>q.lock&&distance(q,face)<1.7&&Math.abs(yawError(q.yaw,0))<.24)
+    if(anchor){
+      const yaw=yawError(anchor.yaw,0)
+      const c=Math.cos(yaw),s=Math.sin(yaw)
+      const dx=-sign*(anchor.width/2+.38),dz=.475-p.width/2
+      side.x=anchor.x+c*dx+s*dz
+      side.z=anchor.z-s*dx+c*dz
+      side.yaw+=yaw
+    }
     const available=[face,side].filter(s=>s.slot!==reserved?.slot&&
       !pieces.some(q=>q.lock&&distance(q,s)<1.65))
     return available[rank]??available[0]
