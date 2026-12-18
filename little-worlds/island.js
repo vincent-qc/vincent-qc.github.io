@@ -178,7 +178,7 @@ export function island(parent,isQuad=false){
   lawn(parent,isQuad)
   const border=group(parent)
   perimeter(border)
-  for(const x of [-10.8,-8.8,-6.38,6.38,8.8,10.8]){
+  if(!isQuad)for(const x of [-10.8,-8.8,-6.38,6.38,8.8,10.8]){
     const tree=group(border,x,0,-10.3)
     const size=Math.abs(x)===8.8?1.15:.87
     lowBox(tree,'#98714a',0,1,0,.24,2,.24)
