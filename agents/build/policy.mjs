@@ -1,3 +1,4 @@
+import {game as directGame} from './direct_world.mjs'
 import {scanNet} from './scan_net.mjs'
 import {scanDim,scanCommands,rays,scan} from './lidar.mjs'
 import {loadMotor} from './motor.mjs'
@@ -119,11 +120,12 @@ export function builderRound(seed,weights,stage){
   const records=weights.replays
   const replay=records?.[((seed-1)%records.length+records.length)%records.length]
   if(replay)seed=replay.seed
-  const act=policy(weights),sim=match(seed,stage,act.learnLocks,5,act.motor,!!replay)
+  const direct=!!replay?.commands
+  const act=direct?null:policy(weights),sim=direct?directGame(seed).sim:match(seed,stage,act.learnLocks,5,act.motor,!!replay)
   let seen=0
   const {prep,end}=sim
-  const plan=replay?.plan??(stage===11?planQuad(seed,act):null)
-  const pursue=pursuit(weights)
+  const plan=direct?null:replay?.plan??(stage===11?planQuad(seed,act):null)
+  const pursue=direct?null:pursuit(weights)
   const objects=w=>[...w.actors,...w.pieces,...(w.ramps??[])]
   const view=structuredClone(sim.w),src=objects(sim.w),dst=objects(view)
   const prev=src.map(x=>({...x}))
@@ -132,10 +134,14 @@ export function builderRound(seed,weights,stage){
     const frame=Math.min(end,time*10)
     while(sim.t<Math.ceil(frame)){
       src.forEach((o,i)=>Object.assign(prev[i],o))
-      if(sim.t<prep&&sim.t%period===0)sim.choose(plan?.[sim.t/period]??[0,1].map(i=>act(sim.observe(i))),act.team?priority(sim):0)
-      if(replay&&sim.t>=prep){
-        if((sim.t-prep)%10===0)sim.hunt.choose(replay.hunt[(sim.t-prep)/10])
-      }else if(sim.t>=prep&&(sim.t-prep)%30===0)sim.hunt.choose(pursue(sim.hunt.observe()))
+      if(direct){
+        if(sim.t%5===0)sim.control(replay.commands[sim.t/5],replay.hunt[(sim.t-prep)/10])
+      }else{
+        if(sim.t<prep&&sim.t%period===0)sim.choose(plan?.[sim.t/period]??[0,1].map(i=>act(sim.observe(i))),act.team?priority(sim):0)
+        if(replay&&sim.t>=prep){
+          if((sim.t-prep)%10===0)sim.hunt.choose(replay.hunt[(sim.t-prep)/10])
+        }else if(sim.t>=prep&&(sim.t-prep)%30===0)sim.hunt.choose(pursue(sim.hunt.observe()))
+      }
       sim.step()
       if(replay&&sim.visible)seen++
       if(sim.found===2)finish=Math.min(finish,sim.t/10+2)
