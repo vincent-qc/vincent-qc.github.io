@@ -183,6 +183,36 @@ export function island(parent,isQuad=false){
   batch(border)
 }
 
+// A single diagonal cut through a cube. Local -Z is the uphill direction.
+function wedge(g){
+  const r=height/2, slope=height*Math.SQRT2
+  const side=new T.Shape()
+  side.moveTo(-r,0)
+  side.lineTo(r,0);side.lineTo(r,height);side.closePath()
+  const geo=new T.ExtrudeGeometry(side,{depth:height,bevelEnabled:false})
+  geo.translate(0,0,-r);geo.rotateY(Math.PI/2)
+  solid(g,geo,'#a96335',0,0,0)
+  const deck=group(g,0,r,0)
+  deck.rotation.x=Math.PI/4
+  const boards=['#e59e56','#f0b66f','#e9aa60']
+  for(let i=0;i<7;i++){
+    box(deck,boards[i%3],0,.013,((i+.5)/7-.5)*slope,height-.21,.033,slope/7-.012,.012)
+  }
+  for(const sign of [-1,1]){
+    box(deck,'#267675',sign*(r-.056),.022,0,.113,.059,slope,.022)
+    box(g,'#295e5b',sign*r,.115,-.06,.048,.135,height-.22,.02)
+    box(g,'#297574',sign*r,r,-r+.081,.048,height-.24,.126,.02)
+    for(const [y,z] of [[.12,.57],[.12,-.82],[1.48,-.82]]){
+      const pin=solid(g,new T.CylinderGeometry(.047,.047,.034,8),'#ffcf74',sign*(r+.03),y,z)
+      pin.rotation.z=Math.PI/2
+    }
+    for(const z of [-.24,.16]){
+      const mark=box(deck,'#fff2c4',sign*.162,.034,z,.408,.009,.092,.004)
+      mark.rotation.y=-sign*.61
+    }
+  }
+}
+
 function staircase(g){
   const wood='#c88c54', maple='#f4d097'
   for(let i=0;i<steps;i++){
@@ -196,7 +226,8 @@ export function furniture(parent,pieces){
   return pieces.map(p=>{
     const root=group(parent)
     const shape=group(root)
-    if(p.stair)staircase(shape)
+    if(p.wedge)wedge(shape)
+    else if(p.stair)staircase(shape)
     else{
       hedge(shape,Math.max(p.w,p.d),Math.min(p.w,p.d))
       if(p.d>p.w)shape.rotation.y=Math.PI/2

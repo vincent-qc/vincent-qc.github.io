@@ -200,3 +200,41 @@ test('Quad policy and replay handle every hedge count',()=>{
   }
   assert.equal(seen.size,7)
 })
+
+test('the Quad wedge carries the seeker smoothly onto either wall type',()=>{
+  const actor=policy(JSON.parse(readFileSync(new URL('./placement.json',import.meta.url))))
+  for(const [seed,fixed] of [[1202,true],[1211,false]]){
+    const g=match(seed,11),r=g.w.ramps[0],a=g.w.actors[2]
+    assert.equal(r.width,1.8)
+    assert.equal(r.depth,r.width)
+    const landing=[...g.w.stones,...g.w.pieces].find(p=>p.x===r.x&&p.z===7.55)
+    assert.equal(!!landing.fixed,fixed)
+    assert.equal(landing.depth,.95)
+    let slope=0,onWall=false
+    for(let t=0;t<130;t++){
+      if(t<100&&t%20===0)g.choose([0,1].map(i=>actor(g.observe(i))))
+      g.step()
+      const q=local(r,a)
+      if(!q.gap&&a.y>.1){
+        assert.ok(Math.abs(a.y-(r.depth/2-q.z))<.01)
+        slope++
+      }
+      if(!local(landing,a).gap&&a.y===1.8)onWall=true
+    }
+    assert.ok(slope>=3&&onWall)
+    assert.equal(a.y,0)
+    assert.ok(a.z<landing.z)
+  }
+})
+
+test('the wedge can be grabbed, carried and locked separately from hedges',()=>{
+  const {w}=layout(1202,11),p=w.ramps[0],a=w.actors[2]
+  Object.assign(a,{x:p.x-Math.sign(p.x)*2.2,z:p.z})
+  const sim=physics(w),x=p.x
+  assert.equal(sim.action(a,'grab'),'Holding')
+  assert.equal(a.held,p)
+  sim.step(.75,{2:{x:-Math.sign(p.x)*4}})
+  assert.ok(Math.abs(p.x-x)>1)
+  assert.equal(sim.action(a,'lock'),'Locked')
+  assert.equal(p.lock,'orange')
+})

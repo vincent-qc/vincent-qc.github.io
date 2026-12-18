@@ -14,6 +14,10 @@ The hiders have ten seconds to build. For thirty seconds a scripted seeker follo
 
 [The Quad](http://127.0.0.1:5188/?build=1211&layout=quad) uses stage 11. Each quadrant draws a fixed stone corner, two parallel hedges, or a stone wall with a short hedge. The generator retries if there are fewer than two movable hedges in total or both hiders start enclosed. Both paths stay clear at spawn. Hiders start in one northern garden and the seeker starts on the southern walk. Browser inference accepts two to eight hedge tokens. The existing weights were trained on five. The fixed-size training worker still targets stages 1–10.
 
+[Stone landing](http://127.0.0.1:5188/?build=1202&layout=quad) · [Hedge landing](http://127.0.0.1:5188/?build=1211&layout=quad)
+
+Quad hedges match the 0.95-unit stone wall thickness. A separate movable timber wedge has a 1.8-unit square footprint and a 45-degree slope. It spawns against a southern wall. The scripted seeker approaches and climbs it if the landing is still present. The viewer plays the first three seconds of pursuit at normal speed and the remaining search at triple speed. Hider inference still considers only the hedges. Path closure metrics describe ground routes.
+
 ## Fixed sandstone walls
 
 [Stone wall demo](http://127.0.0.1:5188/?build=960007&layout=lanes). Each stage from 5 through 10 adds two to four static walls, 3.2–5.8 units long and 0.95 thick. They are horizontal or vertical and separate from the five interactive hedges. Stone affects collision, sight, routing and placement checks. The existing actor still observes only five hedge tokens. It has not been retrained with stone. Measurements below predate stone walls and can be reproduced at 65827b9.

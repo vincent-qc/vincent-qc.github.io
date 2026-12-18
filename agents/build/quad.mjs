@@ -1,3 +1,4 @@
+import {height} from '../../little-worlds/fort.mjs'
 // Each garden has two sides. All footprints stay outside the central walks.
 export function quadLayout(w,random){
   const wing=random()<.5?-1:1
@@ -29,5 +30,11 @@ export function quadLayout(w,random){
       hedge(along?{...vertical,z:sz*4.92}:{...horizontal,x:sx*5.37},2.25+random()*.55)
     }
   }
+  // The southern row always has a horizontal wall or hedge in either garden.
+  const row=[...w.stones,...w.pieces].filter(p=>p.z===7.55)
+  const landing=row.find(p=>p.fixed)??row.find(p=>Math.sign(p.x)===wing)
+  const z=landing.z+(landing.depth+height)/2
+  w.ramps=[{x:landing.x,z,w:height,d:height,width:height,depth:height,yaw:0,angle:0,
+    stair:true,wedge:true,held:null,lock:null}]
   return {w,center}
 }

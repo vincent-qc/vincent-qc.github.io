@@ -255,13 +255,24 @@ export function match(seed,stage=6){
     if(Math.abs(error)>.08)cmd.turn=Math.sign(error)
     return cmd
   }
+  let climbing=false
+  function openingClimb(){
+    const ramp=w.ramps?.[0]
+    if(!ramp||state.t>=prep+30||ramp.held||Math.abs(ramp.yaw)>.1)return null
+    const lip={x:ramp.x,z:ramp.z-ramp.depth/2}
+    const landing=[...w.stones,...w.pieces].some(p=>local(p,lip).gap<.06)
+    if(!landing||seeker.z<ramp.z-3.25)return null
+    const foot={x:ramp.x,z:ramp.z+ramp.depth/2}
+    if(dist(seeker,foot)<.18)climbing=true
+    return climbing?{x:0,z:-4.4}:motor(seeker,foot,5)
+  }
   function step(){
     const inputs={}
     if(state.t<prep){
       for(let i=0;i<2;i++)inputs[i]=builder(blue[i],i)
     }else{
       if(state.t%5===0)waypoint=flood(w).waypoint()
-      inputs[2]=steer(waypoint)
+      inputs[2]=openingClimb()??steer(waypoint)
       for(const a of blue){
         const away=unit(seeker,a)
         inputs[a.id]=visible(w,a,seeker)?{x:away.x*4.6,z:away.z*4.6}:{}

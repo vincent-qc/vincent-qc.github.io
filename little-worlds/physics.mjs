@@ -15,6 +15,7 @@ export function local(p,a){
   return {x,z,u,v,gap:Math.hypot(x-u,z-v)}
 }
 function surface(p,q){
+  if(p.wedge)return height*Math.max(0,Math.min(1,.5-q.z/p.depth))
   return p.stair?height*Math.max(1,Math.min(steps,Math.ceil((.5-q.z/p.depth)*steps)))/steps:height
 }
 
@@ -63,7 +64,10 @@ function joins(p,pieces){
 // plus a signed turn command. A grab persists across calls until released.
 export function physics(world){
   const engine=Engine.create({gravity:{x:0,y:0,scale:0},positionIterations:10,velocityIterations:8})
-  const bodies=new Map(),grips=new Map()
+  const bodies=new Map(),grips=new Map(),staticWalls=new Map()
+  const ramps=world.ramps??[]
+  const pieces=[...world.pieces,...ramps]
+  const surfaces=ramps.length?[...pieces,...(world.stones??[])]:pieces
   const add=b=>Composite.add(engine.world,b)
   const box=(x,z,w,d,opts)=>Bodies.rectangle(x*scale,z*scale,w*scale,d*scale,{slop:.01,...opts})
   // The island perimeter must also contain the foliage, even at a diagonal.
@@ -76,10 +80,12 @@ export function physics(world){
     add(box(0,sign*(limit+1),26,2,{isStatic:true}))
   }
   for(const p of world.stones??[]){
-    add(box(p.x,p.z,p.width,p.depth,{angle:-p.yaw,isStatic:true}))
+    const b=box(p.x,p.z,p.width,p.depth,{angle:-p.yaw,isStatic:true})
+    staticWalls.set(p,b)
+    add(b)
   }
   for(const p of north)add(box(p.x,p.z,p.w,p.d,{isStatic:true}))
-  for(const p of world.pieces){
+  for(const p of pieces){
     p.width=p.angle%2?p.d:p.w
     p.depth=p.angle%2?p.w:p.d
     p.yaw=p.yaw??p.angle*Math.PI/2
@@ -122,7 +128,7 @@ export function physics(world){
     return align(p)
   }
   function nearest(a){
-    return a.held??world.pieces.filter(p=>!p.fixed&&local(p,a).gap<=1.45)
+    return a.held??pieces.filter(p=>!p.fixed&&local(p,a).gap<=1.45)
       .sort((p,q)=>local(p,a).gap-local(q,a).gap)[0]
   }
   function legal(a){
@@ -182,14 +188,20 @@ export function physics(world){
         Body.setAngularVelocity(prop,Body.getAngularVelocity(prop)*.91+goal*.09)
       }
       // Allow entry at the low edge, or from an equal-height surface.
-      for(const p of world.pieces){
-        const filter=bodies.get(p).collisionFilter,bit=b.collisionFilter.category
+      // The body radius reaches the wall before the dragon's feet reach
+      // the crest. Allow only the wall directly touching the high edge.
+      const ramp=ramps.find(r=>!r.held&&local(r,a).gap===0)
+      const crest=ramp&&{x:ramp.x-Math.sin(ramp.yaw)*ramp.depth/2,
+        z:ramp.z-Math.cos(ramp.yaw)*ramp.depth/2}
+      for(const p of surfaces){
+        const filter=(bodies.get(p)??staticWalls.get(p)).collisionFilter,bit=b.collisionFilter.category
         const q=local(p,a)
         // Keep contact disabled while clearing the lip of a drop. Re-enabling
         // it mid-fall would shove the stairs sideways as the dragon lands.
         const leaving=!(filter.mask&bit)&&q.gap<size&&a.y>0&&
           local(p,{x:a.x+x*tick,z:a.z+z*tick}).gap>q.gap
-        if(!a.held&&(leaving||q.gap===0||surface(p,q)<=a.y+height/steps+.001))filter.mask&=~bit
+        const landing=crest&&!p.stair&&local(p,crest).gap<.06
+        if(!a.held&&(landing||leaving||q.gap===0||surface(p,q)<=a.y+height/steps+.001))filter.mask&=~bit
         else filter.mask|=bit
       }
     }
@@ -208,7 +220,7 @@ export function physics(world){
         a.heading=Math.atan2(arm.x,arm.y)
       }
       let floor=0
-      for(const p of world.pieces){
+      for(const p of surfaces){
         const q=local(p,a)
         if(!q.gap)floor=Math.max(floor,surface(p,q))
       }

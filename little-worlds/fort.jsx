@@ -144,6 +144,7 @@ function Arena({weights}){
     // Geometry uses the canonical dimensions. A randomized world may already
     // have exchanged width and depth to describe its rotated collision box.
     const objects=furniture(g,building?Array.from({length:isQuad?8:5},()=>({w:5,d:isQuad ? .95 : .8})):create().pieces)
+    const wedge=isQuad?furniture(g,world.ramps)[0]:null
     const updateStones=building?stoneWalls(g,isQuad?8:4):null
     function syncLayout(){
       updateStones?.(world.stones)
@@ -255,6 +256,12 @@ function Arena({weights}){
       if(sim)for(const d of dragons)d.root.scale.setScalar(liveScale)
       const title=live||(preview&&!manual)?summary:manual?(time<until?message:(who.team==='blue'?'Hider ':'Seeker ')+(1+selected%2)+(who.held?' · Holding '+(who.held.stair?'stairs':'hedge'):'')):beats.findLast(([at])=>time>=at)[1]
       if($('#status').textContent!==title)$('#status').textContent=title
+      if(wedge){
+        const p=world.ramps[0]
+        if(wedge.position.x!==p.x||wedge.position.z!==p.z||wedge.rotation.y!==p.yaw)gl.shadowMap.needsUpdate=true
+        wedge.position.set(p.x,0,p.z)
+        wedge.rotation.y=p.yaw
+      }
       world.pieces.forEach((p,i)=>{
         const root=objects[i]
         if(building)root.children[0].scale.x=p.width/5
@@ -269,9 +276,9 @@ function Arena({weights}){
       world.actors.forEach((a,i)=>{
         const d=dragons[i]
         const elapsed=paused?0:dt
-        const climbing=world.pieces.find(p=>p.stair&&(sim||trained?local(p,a).gap===0:Math.abs(a.x-p.x)<p.w/2&&Math.abs(a.z-p.z)<p.d/2))
+        const climbing=world.ramps?.find(p=>local(p,a).gap===0)??world.pieces.find(p=>p.stair&&(sim||trained?local(p,a).gap===0:Math.abs(a.x-p.x)<p.w/2&&Math.abs(a.z-p.z)<p.d/2))
         let y=a.y
-        if(climbing&&(sim||trained||a.y<=level(climbing,a.x,a.z)+.001)){
+        if(climbing&&!climbing.wedge&&(sim||trained||a.y<=level(climbing,a.x,a.z)+.001)){
           const along=sim||trained?-local(climbing,a).z:[climbing.z-a.z,climbing.x-a.x,a.z-climbing.z,a.x-climbing.x][climbing.angle]
           y=Math.max(a.y-.16,Math.min(height,(along+1.8)*height/3.6+.14))
         }
@@ -284,7 +291,7 @@ function Arena({weights}){
           !manual&&(trained?summary.startsWith('Building'):time<(live?2:12.5))&&d.seeker,
           !d.seeker&&(trained?summary.startsWith('Cover ready'):!live&&!manual&&time>=12.3&&time<21))
         if(climbing){
-          const tilt=.38*Math.cos(a.heading-(climbing.yaw??climbing.angle*Math.PI/2))
+          const tilt=(climbing.wedge ? .7 : .38)*Math.cos(a.heading-(climbing.yaw??climbing.angle*Math.PI/2))
           d.back.rotation.x+=tilt
           for(const paw of d.paws)paw.position.y-=tilt*paw.position.z
         }

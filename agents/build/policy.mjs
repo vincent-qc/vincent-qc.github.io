@@ -29,11 +29,13 @@ export function policy(weights){
 
 export function builderRound(seed,weights,stage){
   const sim=match(seed,stage),act=policy(weights)
-  const view=structuredClone(sim.w),src=[...sim.w.actors,...sim.w.pieces],dst=[...view.actors,...view.pieces]
+  const objects=w=>[...w.actors,...w.pieces,...(w.ramps??[])]
+  const view=structuredClone(sim.w),src=objects(sim.w),dst=objects(view)
   const prev=src.map(x=>({...x}))
+  const climb=sim.w.ramps?.length?3:0
   let sealed=false
   function sample(time){
-    const frame=Math.min(end,time<=10?time*10:prep+30*(time-10))
+    const frame=Math.min(end,time<=10+climb?time*10:prep+10*climb+30*(time-10-climb))
     while(sim.t<Math.ceil(frame)){
       src.forEach((o,i)=>Object.assign(prev[i],o))
       if(sim.t<prep&&sim.t%period===0)sim.choose([0,1].map(i=>act(sim.observe(i))))
@@ -53,10 +55,11 @@ export function builderRound(seed,weights,stage){
       }
     })
     if(sim.t<=prep)return 'Building · '+sim.w.pieces.filter(p=>p.lock).length+'/'+sim.w.pieces.length+' locked'
+    if(sim.t<prep+10*climb&&sim.w.actors[2].y>.05)return 'Climbing the ramp'
     const fraction=sim.hidden/Math.max(1,sim.t-prep)
     const status=sim.t>=end?(fraction>.5?'Hiders win':fraction<.5?'Seeker wins':'Draw'):
       (sealed?'Path blocked at release':'Path open at release')
     return status+' · '+Math.round(100*fraction)+'% hidden'
   }
-  return {view,sample,duration:22}
+  return {view,sample,duration:22+climb*2/3}
 }
