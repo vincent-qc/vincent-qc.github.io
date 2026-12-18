@@ -468,20 +468,20 @@ test('the new setup lasts fifteen seconds and preserves thirty seconds of search
 
 test('deployed construction policy uses seven decisions and a cover interval',async()=>{
   const {planQuad}=await import('./policy.mjs')
-  const params=JSON.parse(readFileSync(new URL('./drive.json',import.meta.url)))
+  const params=JSON.parse(readFileSync(new URL('./vision.json',import.meta.url)))
   const act=policy(params)
-  assert.equal(act.learnLocks,'relative')
+  assert.equal(act.learnLocks,'vision')
   for(const seed of [6,1850061,1950000]){
     const g=match(seed,11,act.learnLocks,5,act.motor),plan=planQuad(seed,act)
     assert.equal(plan.length,8)
-    assert.deepEqual(plan.at(-1),[63,63])
+    assert.deepEqual(plan.at(-1),[91,91])
     for(const [t,ids] of plan.entries()){
       const [a,b]=ids
-      if(a<63&&b<63)assert.notEqual(Math.floor(a/9),Math.floor(b/9))
+      if(a<91&&b<91)assert.notEqual(Math.floor(a/13),Math.floor(b/13))
       const before=g.w.pieces.map(p=>p.lock)
       g.build(ids,0,t%2)
       g.w.pieces.forEach((p,j)=>{
-        if(p.lock!==before[j])assert.ok(ids.includes(j*9+(p.lock?0:1)))
+        if(p.lock!==before[j])assert.ok(ids.includes(j*13+(p.lock?0:1)))
         assert.equal(p.held,null)
       })
     }

@@ -1,3 +1,5 @@
+import {scanNet} from './scan_net.mjs'
+import {scanDim,scanCommands,rays,scan} from './lidar.mjs'
 import {loadMotor} from './motor.mjs'
 import {relativeDim,maxGap} from './relative.mjs'
 import {lockDim} from './construction.mjs'
@@ -13,10 +15,17 @@ export function policy(weights){
     return x=>affine(matrix,bias,x)
   }
   const emb=layer('emb'),query=layer('q'),key=layer('k'),fc=layer('fc'),head=layer('head'),wait=layer('wait')
-  const count=weights["head.bias"].length
+  const encode=weights['scan.0.weight']?scanNet(weights):null
+  const count=encode?scanCommands:weights['head.bias'].length
   const dim=weights['emb.weight'][0].length
-  const act=(obs,random)=>{
-    const rows=Array.from({length:obs.length/dim},(_,i)=>emb(obs.slice(i*dim,(i+1)*dim)).map(Math.tanh))
+  const stride=encode?scanDim:dim
+  const logits=obs=>{
+    const view=encode?.(obs.slice(-4*rays))
+    const n=(obs.length-(encode?4*rays:0))/stride
+    const rows=Array.from({length:n},(_,i)=>{
+      const e=emb(obs.slice(i*stride,i*stride+dim))
+      return view?e.map((x,k)=>Math.tanh(x+view.context[k])):e.map(Math.tanh)
+    })
     const keys=rows.map(key),mean=new Float32Array(24),scores=[]
     rows.forEach((e,i)=>{
       const q=query(e)
@@ -25,10 +34,21 @@ export function policy(weights){
       const context=e.map((_,j)=>rows.reduce((s,row,k)=>s+attention[k]*row[j]/sum,0))
       const y=fc([...e,...context]).map(Math.tanh)
       y.forEach((x,j)=>mean[j]+=x/rows.length)
-      if(dim===lockDim||dim===relativeDim)scores.push(...head(y).map((score,j)=>obs[i*dim+38+j]?score:-Infinity))
+      if(dim===lockDim||dim===relativeDim){
+        const base=head(y),at=i*stride
+        scores.push(...base.map((score,j)=>obs[at+38+j]?score:-Infinity))
+        if(view)for(let k=0;k<4;k++){
+          const j=at+57+k*3
+          scores.push(obs[at+53+k]?base[2+k]+view.score(obs[j],obs[j+1],obs[j+2]):-Infinity)
+        }
+      }
       else scores.push(...(obs[i*dim+10]?Array(count).fill(-Infinity):head(y)))
     })
     scores.push(wait(mean)[0])
+    return scores
+  }
+  const act=(obs,random)=>{
+    const scores=logits(obs)
     const max=Math.max(...scores)
     let id=scores.indexOf(max)
     if(random){
@@ -38,8 +58,10 @@ export function policy(weights){
     }
     return Math.floor(id/count)*Math.max(count,options)+id%count
   }
+  act.logits=logits
+  act.count=Math.max(count,options)
   act.motor=loadMotor(weights.motor)
-  act.learnLocks=dim===relativeDim?'relative':dim===lockDim
+  act.learnLocks=encode?'vision':dim===relativeDim?'relative':dim===lockDim
   act.team=dim===teamDim||!!act.learnLocks
   if(weights.alternate)act.alternate=policy(weights.alternate)
   return act
@@ -69,14 +91,16 @@ export function planQuad(seed,act){
       const g=match(seed,11,actor.learnLocks,5,act.motor),candidate=[]
       while(g.t<g.prep){
         const actions=actor.team?teamActions(g,actor,i?random:null):[0,1].map(id=>actor(g.observe(id),i?random:null))
-        // The older policy uses six commands per hedge, the new one nine.
-        candidate.push(actor===act?actions:actions.map(id=>Math.floor(id/6)*9+id%6))
+        // Translate the alternate planner and its wait action to the active stride.
+        candidate.push(actor===act?actions:actions.map(id=>Math.floor(id/actor.count)*act.count+id%actor.count))
         g.choose(actions,actor.team?priority(g):0)
         for(let j=0;j<period&&g.t<g.prep;j++)g.step()
       }
       const paths=flood(g.w,.2)
+      const angular=act.learnLocks==='vision'?
+        (scan(g.w,g.w.actors[0],g.center).exposed+scan(g.w,g.w.actors[1],g.center).exposed)/2:0
       const score=(act.team?3:1)*Number(paths.closed)+(act.team ? .42 : .16)*g.joins()
-        -2*g.exposure(paths)-(act.learnLocks==='relative' ? .19*maxGap(g.w,g.center) : 0)
+        -2*g.exposure(paths)-(act.count>=9 ? .19*maxGap(g.w,g.center) : 0)-2.5*angular
       if(score>best){best=score;plan=candidate}
     }
   }

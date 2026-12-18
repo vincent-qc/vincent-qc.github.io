@@ -1,3 +1,4 @@
+import {scan,scanCommands} from './lidar.mjs'
 import {motorCommand,motorView} from './motor.mjs'
 import {targets} from './relative.mjs'
 import {local} from '../../little-worlds/physics.mjs'
@@ -7,8 +8,11 @@ export const setup=150,decisionEnd=140,lockDim=44
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 // Commands 0 and 1 are explicit lock and unlock. Commands 2..5 carry to
 // the front, inner, back or outer side of the home garden respectively.
-export function construction(w,center,engine,relative=false,controller=null){
-  const count=relative?9:6,cache=new Map()
+export function construction(w,center,engine,relative=false,controller=null,vision=false){
+  const count=vision?scanCommands:relative?9:6,cache=new Map(),views=[]
+  function view(i){
+    return views[i]??=scan(w,w.actors[i],center)
+  }
   function choices(p){
     if(!cache.has(p))cache.set(p,targets(w,center,p,slots))
     return cache.get(p)
@@ -28,6 +32,10 @@ export function construction(w,center,engine,relative=false,controller=null){
     const p=w.pieces[Math.floor(id/count)],action=id%count
     if(!p||p.held||p.lock&&p.lock!==w.actors[i].team)return null
     if(!!p.lock!==(action===1))return null
+    if(action>=9){
+      const goal=view(i).goals[action-9]
+      return goal?{p,action,goal}:null
+    }
     if(action>=6){
       const goal=choices(p)[action-6]
       return goal?{p,action,goal}:null
@@ -51,6 +59,11 @@ export function construction(w,center,engine,relative=false,controller=null){
       row.push(...goals.map(g=>+(!!g&&g.slot!==peer?.goal.slot)),
         ...goals.map(g=>g?error(p,g)/10:0),
         ...goals.map(g=>g?Math.abs(yawError(g.yaw,p.yaw)):0))
+    }
+    if(vision){
+      const goals=view(i).goals
+      row.push(...goals.map(g=>+(!!g&&valid&&!p.lock&&g.slot!==peer?.goal.slot)))
+      for(const g of goals)row.push(...(g?[g.ray,g.width,error(p,g)/10]:[0,0,0]))
     }
     return row
   }
@@ -97,5 +110,5 @@ export function construction(w,center,engine,relative=false,controller=null){
     if(Math.abs(turn)>(precise ? .04 : .08))cmd.turn=Math.sign(turn)
     return cmd
   }
-  return {proposal,features,move,drive,slots,count,refresh:()=>cache.clear()}
+  return {proposal,features,move,drive,slots,count,view,refresh:()=>{cache.clear();views.length=0}}
 }

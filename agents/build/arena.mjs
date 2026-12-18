@@ -185,7 +185,7 @@ export const dim=16,options=6
 export function match(seed,stage=6,learnLocks=false,level=5,controller=null){
   const prep=learnLocks?setup:100,end=prep+300
   const {w,center}=layout(seed,stage)
-  const relative=learnLocks==='relative'
+  const vision=learnLocks==='vision',relative=vision||learnLocks==='relative'
   if(relative&&level<5){
     for(let retry=0;;retry++){
       lessonLayout(w,center,seed+retry,level)
@@ -200,7 +200,7 @@ export function match(seed,stage=6,learnLocks=false,level=5,controller=null){
     }
   }
   const engine=physics(w),[left,right,seeker]=w.actors
-  const tools=learnLocks?construction(w,center,engine,relative,controller):null
+  const tools=learnLocks?construction(w,center,engine,relative,controller,vision):null
   const blue=[left,right],task=[null,null]
   const state={w,tools,prep,end,unlocks:0,found:0,dir:0,t:0,hidden:0,closed:false,locks:0,moved:0}
   // Sample plausible viewing positions reachable from outside. Only locked
@@ -236,7 +236,8 @@ export function match(seed,stage=6,learnLocks=false,level=5,controller=null){
   }
   const potential=()=>{
     const f=flood(w)
-    return (relative ? -.19*maxGap(w,center) : 0)+(f.closed?(tools?3:1):0)-2*exposure(f)+.38*joins()+(tools ? .36*joins(true) : 0)+f.length.reduce((s,d)=>s+Math.min(d,24)/96,0)
+    const angular=vision?(tools.view(0).exposed+tools.view(1).exposed)/2:0
+    return -2.5*angular+(relative ? -.19*maxGap(w,center) : 0)+(f.closed?(tools?3:1):0)-2*exposure(f)+.38*joins()+(tools ? .36*joins(true) : 0)+f.length.reduce((s,d)=>s+Math.min(d,24)/96,0)
   }
   const place=stage===11?gardenPlacements(center):placements(center,left,w.stones)
   const steer=steering(w,center)

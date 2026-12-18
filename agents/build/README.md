@@ -6,6 +6,28 @@
 
 During the fifteen-second setup the blue dragons choose seven two-second jobs, then spend one second taking cover. The orange dragon has thirty seconds to spot both hiders. A single clear sighting within 8.5 units counts. A found dragon lies down and becomes a static solid body. The remaining dragon can still seek cover. Finding both ends the round early. The viewer plays both phases in real time.
 
+### Raycast hiders
+
+Each hider takes 128 horizontal readings at each construction decision. The four channels describe distance, obstacle type, lock state and the fraction of each sector exposed beyond the home perimeter. The scan samples eight directions in sectors where the blocking object or exposure changes. A loose hedge returns a distance but gives no credit for permanent cover. This estimate can miss very narrow gaps.
+
+Two circular convolutions feed the hedge planner. A deterministic geometric routine proposes up to four openings, one per side. The planner can choose a hedge and an opening, use an earlier placement command, lock, unlock or wait. The motor still has to move the hedge into place. The build reward and plan ranking both penalize angular exposure. Ground-route closure and line of sight are separate measurements.
+
+Run these from `agents/build` with PyTorch, NumPy and Node installed.
+
+```sh
+python vision_train.py
+python vision_select.py
+python scan_parity.py
+node --test lidar.test.mjs
+node quad_eval.mjs drive fountain 4400000 192 plan
+```
+
+The five PPO stages start with one nearly aligned hedge, then one displaced hedge, two displaced hedges, four loose hedges and randomized Quads. They run for 24, 24, 32, 40 and 128 batches of 96 rounds. Training initializes the planner from drive.json and freezes the motor and seeker. Selection uses 64 maps starting at seed 4300000. Both versions compare eight plans before playback. The new version gets four from the CNN and four from a previous planner.
+
+Validation selected batch 32 of stage five (14,592 rounds) with the previous six-command companion. On the same 192 unseen maps starting at seed 4400000, mean exposed angle fell from 38.96% to 36.63%. Ground routes were closed on 43 maps versus 44 for drive.json. At least one hider survived in 19 rounds versus 20. Mean largest projected gap was 4.06 units versus 4.01. These results show no clear improvement in sealing forts. Selected plans used the new command on 62 maps.
+
+[Watch four opening commands](http://127.0.0.1:5188/?build=4400160&layout=quad) or [watch both hiders escape detection](http://127.0.0.1:5188/?build=4400036&layout=quad).
+
 ### Continuous hedge control
 
 [Watch a four-lock build](http://127.0.0.1:5188/?build=3800149&layout=quad). The planner chooses hedge jobs every two seconds. Approach, attachment, release and cover use the existing controllers. While carrying a hedge, both planners use the same learned motor policy. It updates every 250 ms from pickup. Two 64-unit tanh layers map 24 inputs to horizontal movement and angular velocity commands. Inputs describe the target displacement and angle, hedge velocity, orientation, grip offset and nearby obstacles at both ends. Physics runs at 120 Hz and splits a 100 ms world tick into two halves when a correction is due midway through it.
@@ -74,7 +96,7 @@ The hiders receive partial credit for reducing gaps within 1.25 units of locked 
 
 The coordinated policy chooses a hedge and one of six actions, or waits. Four carry actions aim at the front, inner, back and outer sides of the garden. The other actions lock or unlock an individual hedge. Carries release on arrival or timeout. Neither release nor lock snaps a hedge into place. Locking freezes the current pose. A teammate can unlock it within reach. Approach, grip within the middle 64% of the hedge, steering and taking cover still use controllers.
 
-The demo loads drive.json under the runtime name team.json. The source team.json retains the earlier ten-second policy for comparisons. Append `&solo` to run the earlier independent hiders.
+The demo loads vision.json under the runtime name team.json. The source team.json retains the earlier ten-second policy for comparisons. Append `&solo` to run the earlier independent hiders.
 
 Every two seconds the first hider proposes a job. The other observes its hedge, destination and orientation before choosing from the remaining pieces. Both then move together. Priority alternates. Eight wall flags describe the fixed geometry and another flag identifies the fountain.
 

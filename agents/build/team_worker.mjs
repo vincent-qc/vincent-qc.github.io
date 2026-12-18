@@ -1,3 +1,4 @@
+import {scanDim,rays,scanCommands} from './lidar.mjs'
 import {loadMotor} from './motor.mjs'
 import {rng} from '../game.mjs'
 import {relativeDim,maxGap} from './relative.mjs'
@@ -8,10 +9,10 @@ import {match,flood} from './arena.mjs'
 import {pursuit} from './policy.mjs'
 import {priority,teamView} from './team.mjs'
 const seek=pursuit(JSON.parse(readFileSync(new URL('./fountain.json',import.meta.url))))
-const relative=process.argv.includes('--relative')
-const teamDim=relative?relativeDim:lockDim,wait=relative?63:42
+const vision=process.argv.includes('--vision'),relative=vision||process.argv.includes('--relative')
+const teamDim=vision?scanDim:relative?relativeDim:lockDim,wait=vision?7*scanCommands:relative?63:42
 let games,controller,samples,level=5,stop=decisionEnd
-const stride=7*teamDim+1
+const stride=7*teamDim+1+(vision?4*rays:0)
 for await(const line of createInterface({input:process.stdin})){
   const {reset,first,second,lesson,horizon,motor,std}=JSON.parse(line)
   if(reset){
@@ -25,7 +26,7 @@ for await(const line of createInterface({input:process.stdin})){
         samples.push([index,x,y])
         return y
       }
-      return match(seed,11,relative?'relative':true,level,controller?sample:null)
+      return match(seed,11,vision?'vision':relative?'relative':true,level,vision?controller:controller?sample:null)
     })
   }
   samples=[]
@@ -59,9 +60,11 @@ for await(const line of createInterface({input:process.stdin})){
       }
     }
     const follower=first&&!second
-    data.set(teamView(g,follower?1-priority(g):priority(g),follower?first[i]:wait),k+1)
+    const obs=teamView(g,follower?1-priority(g):priority(g),follower?first[i]:wait)
+    if(vision)data.set(obs.splice(-4*rays),k+1+7*teamDim)
+    data.set(obs,k+1)
     for(let j=g.w.pieces.length;j<7;j++)data[k+1+j*teamDim+10]=2
   })
   process.stdout.write(Buffer.from(data.buffer))
-  if(controller&&second)console.log(JSON.stringify(samples))
+  if(controller&&!vision&&second)console.log(JSON.stringify(samples))
 }

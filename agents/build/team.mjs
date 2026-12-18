@@ -1,3 +1,4 @@
+import {scanCommands} from './lidar.mjs'
 import {decisionEnd} from './construction.mjs'
 import {period,dim,options} from './arena.mjs'
 
@@ -19,6 +20,7 @@ export function teamView(g,i,peer=7*(g.tools?.count??options)){
       goal?Math.cos(2*(goal.yaw??job.p.yaw)):0,Math.sign(center.x))
     if(g.tools)out.push(...g.tools.features(p,i,job))
   })
+  if(g.tools?.count===scanCommands)out.push(...g.tools.view(i).row)
   return out
 }
 

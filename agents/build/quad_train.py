@@ -46,7 +46,7 @@ class Worlds(Pool):
         data=torch.from_numpy(np.frombuffer(buf,dtype=np.float32).copy()).view(N,244)
         return data[:,4:228].reshape(N,2,7,16),data[:,228:],data[:,:4]
 
-def update(net,opt,history):
+def update(net,opt,history,epochs=5):
     x,a,old,v,r,mask=[torch.stack(z) for z in zip(*history)]
     adv=torch.zeros_like(v)
     gae=0
@@ -56,7 +56,7 @@ def update(net,opt,history):
     ret=adv+v
     active=mask.bool()
     adv=(adv-adv[active].mean())/(adv[active].std()+1e-6)
-    for _ in range(5):
+    for _ in range(epochs):
         logits,val=net(x)
         dist=torch.distributions.Categorical(logits=logits)
         ratio=(dist.log_prob(a)-old).exp()
