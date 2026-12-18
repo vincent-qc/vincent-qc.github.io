@@ -2,7 +2,10 @@
 from partners import ROOT,Hiders,Partners,MixedPool,N,play,torch
 import json
 import sys
-d=torch.load(ROOT/'league-runs/partners/preview.pt',weights_only=True)
+folder='quad25' if '--curriculum' in sys.argv else 'partners'
+d=torch.load(ROOT/'league-runs'/folder/'preview.pt',weights_only=True)
+stage=d.get('stage',0)
+if '--full' in sys.argv:stage=7
 trios=d.get('trios',False)
 h,s=Hiders(trios),Partners(trios)
 h.load_state_dict(d['h'])
@@ -26,8 +29,8 @@ class Recorder:
                 r['grabs']+=int(data[i,1])
         return data
 base=9600000
-records=[dict(pressure=pressure,seed=base+i,commands=[],hunt=[],closed=0,seen=0,grabs=0) for i in range(N)]
-try:play(Recorder(),base,h,s,pressure=pressure,trios=trios)
+records=[dict(stage=stage,pressure=pressure,seed=base+i,commands=[],hunt=[],closed=0,seen=0,grabs=0) for i in range(N)]
+try:play(Recorder(),base,h,s,pressure=pressure,trios=trios,stage=stage)
 finally:pool.close()
 records=[r for r in records if r["trio" if trios else "duo"]]
 records.sort(key=lambda r:r['seen'])
