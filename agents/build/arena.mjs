@@ -1,7 +1,7 @@
 import {lessonLayout,maxGap} from './relative.mjs'
 import {construction,setup,decisionEnd} from './construction.mjs'
 import {search,shelter} from './search.mjs'
-import {quadLayout,basinRadius} from './quad.mjs'
+import {quadLayout} from './quad.mjs'
 import {placements,yawError,gardenPlacements} from './placement.mjs'
 import {candidate} from './layouts.mjs'
 import {steering} from './steering.mjs'
@@ -54,14 +54,11 @@ function addStones(w,seed){
 export function layout(seed,stage){
   const random=rng(Math.imul(seed,2654435761)^8017)
   const range=(l,h)=>l+(h-l)*random()
-  // Draw once per seed so rejected garden layouts cannot skew the odds.
-  const fountain=stage===11&&rng(Math.imul(seed,2246822519)^41073)()<.5
   for(let retry=0;retry<500;retry++){
     const w=create()
     w.actors.length=3
     w.pieces.length=0
     if(stage===11){
-      if(fountain)w.fountain={x:0,z:0,radius:basinRadius}
       const garden=quadLayout(w,random)
       if(w.pieces.length<2||flood(w,.2,false).closed)continue
       return garden
@@ -112,7 +109,8 @@ export function layout(seed,stage){
 
 // Flood only rigid barriers. Unlocked walls can be shoved by the seeker.
 export function flood(w,cell=.5,lockedOnly=true){
-  const n=Math.round(20/cell)+1, map=new Int16Array(n*n),queue=new Int32Array(n*n)
+  const half=(w.limit??11)-1
+  const n=Math.round(2*half/cell)+1, map=new Int16Array(n*n),queue=new Int32Array(n*n)
   for(const p of [...buildings,...(w.stones??[]),...w.pieces]){
     if(lockedOnly&&p.lock===null)continue
     const fixed=p.lock===undefined
@@ -120,30 +118,30 @@ export function flood(w,cell=.5,lockedOnly=true){
     const dx=extent(p,1,0)+1.15,dz=extent(p,0,1)+1.15
     const [width,depth]=fixed?[p.width,p.depth]:core(p)
     const u=width/2,v=depth/2
-    const right=Math.min(n-1,(p.x+10+dx)/cell),bottom=Math.min(n-1,(p.z+10+dz)/cell)
-    for(let j=Math.max(0,Math.ceil((p.z+10-dz)/cell));j<=bottom;j++){
-      for(let i=Math.max(0,Math.ceil((p.x+10-dx)/cell));i<=right;i++){
-        const x=i*cell-10-p.x,z=j*cell-10-p.z
+    const right=Math.min(n-1,(p.x+half+dx)/cell),bottom=Math.min(n-1,(p.z+half+dz)/cell)
+    for(let j=Math.max(0,Math.ceil((p.z+half-dz)/cell));j<=bottom;j++){
+      for(let i=Math.max(0,Math.ceil((p.x+half-dx)/cell));i<=right;i++){
+        const x=i*cell-half-p.x,z=j*cell-half-p.z
         const ax=Math.max(0,Math.abs(c*x-s*z)-u),az=Math.max(0,Math.abs(s*x+c*z)-v)
         if(ax*ax+az*az<1.12**2)map[j*n+i]=-1
       }
     }
   }
   function blockDisc(a,radius){
-    const i=Math.round((a.x+10)/cell),j=Math.round((a.z+10)/cell),r=Math.ceil(radius/cell)
+    const i=Math.round((a.x+half)/cell),j=Math.round((a.z+half)/cell),r=Math.ceil(radius/cell)
     for(let z=Math.max(0,j-r);z<=Math.min(n-1,j+r);z++)
       for(let x=Math.max(0,i-r);x<=Math.min(n-1,i+r);x++)
-        if((x*cell-10-a.x)**2+(z*cell-10-a.z)**2<radius**2)map[z*n+x]=-1
+        if((x*cell-half-a.x)**2+(z*cell-half-a.z)**2<radius**2)map[z*n+x]=-1
   }
   if(w.fountain)blockDisc(w.fountain,w.fountain.radius+1.15)
   for(const a of w.actors)if(a.found)blockDisc(a,2.3)
   function index(a){
-    const i=Math.round((a.x+10)/cell),j=Math.round((a.z+10)/cell),at=j*n+i
+    const i=Math.round((a.x+half)/cell),j=Math.round((a.z+half)/cell),at=j*n+i
     if(map[at]!==-1)return at
     let nearest=-1,d=Infinity
     for(let x=i-1;x<=i+1;x++)for(let z=j-1;z<=j+1;z++){
       if(x<0||z<0||x>=n||z>=n||map[z*n+x]===-1)continue
-      const delta=(a.x+10-x*cell)**2+(a.z+10-z*cell)**2
+      const delta=(a.x+half-x*cell)**2+(a.z+half-z*cell)**2
       if(delta<d){nearest=z*n+x;d=delta}
     }
     return nearest
@@ -173,7 +171,7 @@ export function flood(w,cell=.5,lockedOnly=true){
       else if(map[at-n]===d)at-=n
       else at+=n
     }
-    return {x:(at%n)*cell-10,z:Math.floor(at/n)*cell-10}
+    return {x:(at%n)*cell-half,z:Math.floor(at/n)*cell-half}
   }
   return {closed,length,waypoint,cost:p=>(map[index(p)]-1)*cell,accessible:p=>{
     const i=index(p)

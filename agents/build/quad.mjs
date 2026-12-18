@@ -1,13 +1,15 @@
 import {height} from '../../little-worlds/fort.mjs'
+export const quadLimit=12.5
 export const basinRadius=1.57
 // Each garden has two sides. All footprints stay outside the central walks.
 export function quadLayout(w,random){
+  w.limit=quadLimit
   const rampCell=Math.floor(random()*4)
   const wing=rampCell===0?1:rampCell===2?-1:random()<.5?-1:1
   const center={x:wing*4.86,z:-4.87}
   w.actors.forEach((a,i)=>{
     a.x=i===2?0:center.x+(i?1.32:-1.32)
-    a.z=i===2?9.3:center.z
+    a.z=i===2?0:center.z
   })
   w.stones=[]
   const arm=3.8,fullHedge=4.1

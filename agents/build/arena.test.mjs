@@ -303,6 +303,7 @@ test('Quad end joins cap a small sight gap against stone without moving the wall
   w.ramps=[]
   w.stones=[{fixed:true,x:1.9,z:0,width:3.8,depth:.95,yaw:0}]
   const a=w.actors[0]
+  Object.assign(w.actors[2],{x:0,z:6})
   Object.assign(a,{x:-2,z:-1.7})
   const sim=physics(w)
   const eye={x:-.25,y:0,z:-3},target={x:-.25,y:0,z:3}
@@ -331,25 +332,23 @@ test('the replay preserves individual captures through the end of a round',()=>{
   assert.fail('No single-capture frame')
 })
 
-test('Quad fountain is seed-stable, blocks travel and leaves sight open',()=>{
-  const {w}=layout(1,11)
-  assert.deepEqual(w.fountain,layout(1,11).w.fountain)
-  assert.equal(w.fountain.radius,1.57)
-  assert.equal(layout(2,11).w.fountain,undefined)
-  const a=w.actors[2]
-  a.z=3
-  assert.ok(visible(w,a,{x:0,z:-3,y:0}))
-  assert.ok(!flood(w,.2).accessible({x:0,z:0}))
-  const sim=physics(w)
-  for(let i=0;i<15;i++){
-    sim.step(.1,{2:{z:-5}})
-    assert.ok(Math.hypot(a.x,a.z)>2.65)
+test('Quad maps have an open center and a 25-unit physical boundary',()=>{
+  for(let seed=1;seed<=100;seed++){
+    const {w}=layout(seed,11)
+    assert.equal(w.limit,12.5)
+    assert.equal(w.fountain,undefined)
+    assert.deepEqual([w.actors[2].x,w.actors[2].z],[0,0])
+    assert.ok(flood(w,.2).accessible({x:0,z:0}))
   }
-  assert.ok(flood(layout(2,11).w,.2).accessible({x:0,z:0}))
+  const {w}=layout(1,11)
+  const sim=physics(w)
+  for(let i=0;i<40;i++)sim.step(.1,{2:{z:5}})
+  assert.ok(w.actors[2].z>11&&w.actors[2].z<11.6)
 })
 
 test('the seeker finds a new sightline past a fountain and a captured teammate',()=>{
   const {w}=layout(1,11)
+  w.fountain={x:0,z:0,radius:1.57}
   w.pieces=[];w.ramps=[]
   w.stones=[{x:0,z:-3.5,width:5,depth:.95,yaw:0,fixed:true}]
   const [first,other,seeker]=w.actors

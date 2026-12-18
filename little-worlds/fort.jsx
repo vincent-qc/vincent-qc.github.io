@@ -50,7 +50,7 @@ function Arena({weights}){
   const asset=useLoader(GLTFLoader,'body.glb').scene.getObjectByName('Dragon')
   useFrame((_,dt)=>loop.current?.frame(dt))
   useLayoutEffect(()=>{
-    camera.zoom=Math.min(size.width/31.8,size.height/25.6)
+    camera.zoom=Math.min(size.width/31.8,size.height/25.6)*(building&&mode==="quad"?11/12.5:1)
     camera.updateProjectionMatrix()
     if(loop.current){
       loop.current.controls.minZoom=camera.zoom*.6

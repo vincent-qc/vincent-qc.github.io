@@ -50,16 +50,16 @@ def migrate(model,optimizer):
         if val.ndim==2:optimizer.state[param][key]=widen(val,param.size(1))
 
 @torch.no_grad()
-def play(pool,seed,h,s,old=None,pressure=False,trios=False,territory=False):
+def play(pool,seed,h,s,old=None,pressure=False,trios=False,territory=False,stage=0):
     prep=50 if pressure else 30
     draw=torch.randperm(N)
-    duo=draw<(72 if trios else 60)
+    duo=draw<(N if stage else 72 if trios else 60)
     trio=draw<48 if trios else torch.zeros_like(duo)
     count=3 if trios else 2
     present=torch.stack([torch.ones_like(duo),duo,trio][:count],1)
     active=present.clone()
     if old is not None:active[~duo]=False
-    data=pool.run(reset=list(range(seed,seed+N)),duos=duo.tolist(),pressure=pressure,trios=trio.tolist() if trios else None,home=territory)
+    data=pool.run(reset=list(range(seed,seed+N)),duos=duo.tolist(),pressure=pressure,trios=trio.tolist() if trios else None,home=territory,stage=stage)
     hs=ss=os=None
     bh,sh=[],[]
     seen=torch.zeros(N)
@@ -90,6 +90,11 @@ def play(pool,seed,h,s,old=None,pressure=False,trios=False,territory=False):
         data=pool.run(actions=cmd.reshape(N,2,4).tolist(),modes=modes)
         if tick==prep-1:closed=float(data[:,3].mean())
         r=.025*data[:,2]
+        if 0<stage<7 and tick<prep:
+            # Fade the construction aid before measuring final self-play.
+            weight=(7-stage)/6
+            r+=weight*.12*data[:,2]
+            if tick==prep-1:r+=weight*data[:,3]
         if tick>=prep:
             hits+=data[:,0]
             seen+=data[:,0]
@@ -103,7 +108,7 @@ def play(pool,seed,h,s,old=None,pressure=False,trios=False,territory=False):
                 sh.append((*row,reward.repeat_interleave(count),active.flatten().float()))
         grabs+=float(data[:,1].mean())
         bh.append((x[0],a[0],p[0],v[0],r.repeat_interleave(2)))
-    result=(bh,sh,float(seen[duo&~trio].mean()/300),float(seen[~duo].mean()/300),grabs,closed)
+    result=(bh,sh,float(seen[duo&~trio].mean()/300),0. if stage else float(seen[~duo].mean()/300),grabs,closed)
     if trios:result+= (float(seen[trio].mean()/300),)
     if territory:result+= (home/300,)
     return result

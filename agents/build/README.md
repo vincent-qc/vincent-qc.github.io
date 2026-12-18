@@ -2,7 +2,15 @@
 
 ## The Quad
 
-[Play the Quad](http://127.0.0.1:5188/?build=6&layout=quad) uses stage 11. One random quadrant contains a movable 45-degree timber wedge alongside one full-length movable hedge. Neither team can lock it. Each other quadrant draws a stone corner, two parallel hedges, or stone with a short hedge. Quad hedges are 0.95 units thick. The generator enforces two to seven hedges and an open approach. A seeded coin flip adds a central fountain in half the layouts. The basin blocks travel and leaves sightlines open.
+[Play the Quad](http://127.0.0.1:5188/?build=6&layout=quad) uses stage 11. One random quadrant contains a movable 45-degree timber wedge alongside one full-length movable hedge. Neither team can lock it. Each other quadrant draws a stone corner, two parallel hedges, or stone with a short hedge. Quad hedges are 0.95 units thick. The generator enforces two to seven hedges and an open approach. The 25 × 25 Quad has an open crossing without a fountain. Seekers spawn at the center, spaced along the east–west path.
+
+### Quad 25 training
+
+Run `python quad25_train.py` from this directory. The new run starts with fresh hiders and the seeker from `league-runs/partners/pair-600000.pt`. Each batch mixes 32 two-seeker and 48 three-seeker rounds. The preparation phase lasts 25 seconds and pursuit lasts 30 seconds. The territory reward, asymmetric vision and speed advantage carry over. The trainer saves and resumes from `league-runs/quad25/latest.pt`.
+
+The first 100k episodes use hedge drills, increasing from one nearly aligned side to one displaced side at 20k, two at 40k and four at 70k. The seeker is frozen during those drills. Joint PPO starts at 100k on maps with straight stone walls. Ramps return at 250k and full randomized Quads at 400k. Preparation rewards for connecting endpoints and blocking ground routes fade to zero above the normal base reward by the final stage. Compare results within each stage because early drills start with some hedges already locked.
+
+### Earlier viewer
 
 During the fifteen-second setup the blue dragons choose seven two-second jobs, then spend one second taking cover. The orange dragon has thirty seconds to spot both hiders. A single clear sighting within 8.5 units and the forward 120° cone counts. A found dragon lies down and becomes a static solid body. The remaining dragon can still seek cover. Finding both ends the round early. The viewer plays both phases in real time.
 

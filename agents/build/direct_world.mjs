@@ -1,3 +1,4 @@
+import {lesson} from './curriculum.mjs'
 import {visible} from '../recurrent/env.mjs'
 import {layout,flood} from './arena.mjs'
 import {physics,local} from '../../little-worlds/physics.mjs'
@@ -35,10 +36,11 @@ export function hiddenAtHome(w,center,seen){
   return w.actors.slice(0,2).every(a=>a.x*center.x>0&&a.z*center.z>0)
 }
 
-export function game(seed,benchmark,duo=false,pressure=false,trio=false,asymmetric=trio){
+export function game(seed,benchmark,duo=false,pressure=false,trio=false,asymmetric=trio,stage=0){
   const sees=(a,b)=>visible(w,a,b,asymmetric?6:8.5)
   const prep=pressure?250:150,end=prep+300
   const {w,center}=layout(seed,11)
+  lesson(w,center,seed,stage)
   if(benchmark)slit(w,seed)
   if(duo){
     w.actors[2].x=-1.75

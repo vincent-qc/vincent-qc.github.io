@@ -1,5 +1,5 @@
 import Matter from 'matter-js'
-import {height,limit,north,steps} from './fort.mjs'
+import {height,limit as defaultLimit,north,steps} from './fort.mjs'
 
 const {Bodies,Body,Composite,Constraint,Engine,Vector}=Matter
 const freeDrag=.065,carryDrag=.01
@@ -70,6 +70,7 @@ function joins(p,pieces){
 // One isolated simulation per arena. Inputs are velocities in world units/s,
 // plus a signed turn command. A grab persists across calls until released.
 export function physics(world,seekerScale=1){
+  const limit=world.limit??defaultLimit,span=2*limit+4
   const engine=Engine.create({gravity:{x:0,y:0,scale:0},positionIterations:10,velocityIterations:8})
   const bodies=new Map(),grips=new Map(),staticWalls=new Map()
   const ramps=world.ramps??[]
@@ -82,10 +83,10 @@ export function physics(world,seekerScale=1){
   const rimOffset=pieces.some(p=>p.lightweight)?1-Math.hypot(quadTip,.04):.89
   for(const sign of [-1,1]){
     const rim={isStatic:true,collisionFilter:{category:rimBit,mask:hedgeBit,group:0}}
-    add(box(sign*(limit+rimOffset),0,2,26,rim))
-    add(box(0,sign*(limit+rimOffset),26,2,rim))
-    add(box(sign*(limit+1),0,2,26,{isStatic:true}))
-    add(box(0,sign*(limit+1),26,2,{isStatic:true}))
+    add(box(sign*(limit+rimOffset),0,2,span,rim))
+    add(box(0,sign*(limit+rimOffset),span,2,rim))
+    add(box(sign*(limit+1),0,2,span,{isStatic:true}))
+    add(box(0,sign*(limit+1),span,2,{isStatic:true}))
   }
   if(world.fountain){
     const {x,z,radius}=world.fountain

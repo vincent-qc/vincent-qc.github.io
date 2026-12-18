@@ -86,7 +86,7 @@ export function search(w,engine,motor,steer,range=8.5){
         for(let k=0;k<16;k++){
           const angle=(visit*3+k+mode)*Math.PI/4
           const q={x:focus.x+4.3*Math.sin(angle),z:focus.z+4.3*Math.cos(angle)}
-          if(Math.max(Math.abs(q.x),Math.abs(q.z))<9.6&&distance(a,q)>2&&f.accessible(q)){goal=q;break}
+          if(Math.max(Math.abs(q.x),Math.abs(q.z))<(w.limit??11)-1.4&&distance(a,q)>2&&f.accessible(q)){goal=q;break}
         }
         visit++
       }
@@ -136,7 +136,7 @@ export function shelter(w,center,actor){
   }
   for(const q of candidates){
     const travel=distance(actor,q)
-    if(travel>5||Math.max(Math.abs(q.x),Math.abs(q.z))>9.7)continue
+    if(travel>5||Math.max(Math.abs(q.x),Math.abs(q.z))>(w.limit??11)-1.3)continue
     if(q!==actor){
       if(w.actors.some(a=>a!==actor&&distance(q,a)<2.33))continue
       if(solids.some(p=>local(p,q).gap<1.14))continue

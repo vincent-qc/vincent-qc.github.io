@@ -26,6 +26,7 @@ test('long setup hides distant seekers without hiding the partner channel',()=>{
   const g=game(8012000,false,true,true)
   assert.equal(g.sim.prep,250)
   assert.equal(g.sim.end,550)
+  for(const seeker of g.sim.w.actors.slice(2))seeker.z=9.3
   const x=g.initial()
   assert.equal(x.length,339)
   for(const offset of [20,169])assert.deepEqual(x.slice(offset+4,offset+6),[0,0])
@@ -117,4 +118,19 @@ test('full hiding credit requires both hiders in their starting quadrant',async(
   const g=game(8012000,false,true,true,true)
   g.run([[0,0,0,0],[0,0,0,0]],null,true)
   assert.equal(g.sim.homeHidden,0)
+})
+
+test('curriculum progresses from loose sides to full centered Quads',()=>{
+  for(let stage=1;stage<=7;stage++)for(let seed=1;seed<=20;seed++){
+    const {w}=game(seed,false,true,true,true,true,stage).sim
+    assert.equal(w.limit,12.5)
+    assert.equal(w.fountain,undefined)
+    assert.deepEqual(w.actors.slice(2).map(a=>[a.x,a.z]),[[-2.8,0],[2.8,0],[0,0]])
+    if(stage<=4){
+      assert.equal(w.stones.length,0)
+      assert.equal(w.pieces.filter(p=>!p.lock).length,[0,1,1,2,4][stage])
+    }
+    if(stage<7)assert.equal(new Set(w.stones.map(p=>Math.sign(p.x)+','+Math.sign(p.z))).size,w.stones.length)
+    assert.equal(w.ramps.length,stage>=6?1:0)
+  }
 })

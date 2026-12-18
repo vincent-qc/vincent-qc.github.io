@@ -1,3 +1,4 @@
+import {quadLimit} from '../agents/build/quad.mjs'
 import {walks} from './quad'
 import * as T from 'three'
 import {group,box} from './models'
@@ -169,6 +170,10 @@ function perimeter(g){
 
 export function island(parent,isQuad=false){
   seed=46
+  if(isQuad){
+    parent=group(parent)
+    parent.scale.set(quadLimit/limit,1,quadLimit/limit)
+  }
   earth(parent)
   lawn(parent,isQuad)
   const border=group(parent)

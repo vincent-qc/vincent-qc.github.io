@@ -7,6 +7,7 @@ const hall=north.map(p=>({...p,width:p.w,depth:p.d,yaw:0,fixed:true}))
 // Cast against visible foliage, not the smaller contact shapes. Loose hedges
 // return a range but do not count as secure cover. Ramps and water are see-through.
 export function scan(w,a,center){
+  const bound=w.limit??limit
   const sign=Math.sign(center.x),cx=sign*5.45,cz=-5.05
   const solids=[...w.pieces,...w.stones,...hall].map((p,id)=>{
     const c=Math.cos(p.yaw),s=Math.sin(p.yaw),dx=p.x-a.x,dz=p.z-a.z
@@ -14,7 +15,7 @@ export function scan(w,a,center){
       kind:p.fixed ? .5 : 0,locked:!!(p.fixed||p.lock)}
   })
   function cast(dx,dz){
-    const edge=Math.min((Math.sign(dx||1)*limit-a.x)/(dx||1e-12),(Math.sign(dz||1)*limit-a.z)/(dz||1e-12))
+    const edge=Math.min((Math.sign(dx||1)*bound-a.x)/(dx||1e-12),(Math.sign(dz||1)*bound-a.z)/(dz||1e-12))
     let near=edge,block=Infinity,id=-1,kind=1,lock=1
     for(const q of solids){
       const x=dx*q.c-dz*q.s||1e-12,z=dx*q.s+dz*q.c||1e-12

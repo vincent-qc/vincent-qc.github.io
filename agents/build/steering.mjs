@@ -30,7 +30,7 @@ export function steering(w,center){
     let best=-Infinity,dx=0,dz=0
     for(const [x,z] of headings){
       const q={x:a.x+x*1.1,z:a.z+z*1.1,y:0}
-      let room=11-Math.max(Math.abs(q.x),Math.abs(q.z))
+      let room=(w.limit??11)-Math.max(Math.abs(q.x),Math.abs(q.z))
       for(const p of obstacles)if(p.lock||p.lock===undefined)room=Math.min(room,local(p,q).gap)
       for(const b of [left,right])if(!blind||b.found)room=Math.min(room,distance(b,q)-1.15)
       const dot=speed>.15?(x*vx+z*vz)/speed:1
