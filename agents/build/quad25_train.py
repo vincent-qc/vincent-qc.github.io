@@ -43,7 +43,7 @@ def train(pool,out,smoke):
         n=i+1
         print('episodes',n*N,'stage',stage,'duo_seen',round(duo,4),'trio_seen',round(trio,4),'grabs',round(grabs,2),'closed',closed,'home_hidden',round(home,4),'seconds',round(time.time()-now,1),flush=True)
         if n==start+1 or n%10==0 or n==stop:
-            state=dict(bearings=True,batch=n,stage=stage,trios=True,pressure=True,territory=True,h=h.state_dict(),s=s.state_dict(),
+            state=dict(moveScale=1.25,bearings=True,batch=n,stage=stage,trios=True,pressure=True,territory=True,h=h.state_dict(),s=s.state_dict(),
                 ho=ho.state_dict(),so=so.state_dict(),rng=torch.get_rng_state(),random=random.getstate())
             tmp=out/'pending.pt'
             torch.save(state,tmp)

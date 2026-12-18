@@ -36,7 +36,7 @@ export function hiddenAtHome(w,center,seen){
   return w.actors.slice(0,2).every(a=>a.x*center.x>0&&a.z*center.z>0)
 }
 
-export function game(seed,benchmark,duo=false,pressure=false,trio=false,asymmetric=trio,stage=0){
+export function game(seed,benchmark,duo=false,pressure=false,trio=false,asymmetric=trio,stage=0,moveScale=stage ? 1.25 : 1){
   const sees=(a,b)=>visible(w,a,b,asymmetric?6:8.5)
   const prep=pressure?250:150,end=prep+300
   const {w,center}=layout(seed,11)
@@ -51,7 +51,7 @@ export function game(seed,benchmark,duo=false,pressure=false,trio=false,asymmetr
     w.actors[3].x=2.8
     w.actors.push({...w.actors[2],id:4,x:0})
   }
-  const engine=physics(w,pressure?1.15:1),seek=w.actors[2]
+  const engine=physics(w,pressure?1.15:1,moveScale),seek=w.actors[2]
   if(w.pieces.some(p=>!(p.width>0&&p.depth>0)))throw Error("Missing physics dimensions")
   const motor=(a,p,v)=>{
     const x=p.x-a.x,z=p.z-a.z,k=Math.min(9,v/(Math.hypot(x,z)||1))

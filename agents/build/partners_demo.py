@@ -29,7 +29,7 @@ class Recorder:
                 r['grabs']+=int(data[i,1])
         return data
 base=9600000
-records=[dict(stage=stage,pressure=pressure,seed=base+i,commands=[],hunt=[],closed=0,seen=0,grabs=0) for i in range(N)]
+records=[dict(moveScale=1.25 if stage else 1,stage=stage,pressure=pressure,seed=base+i,commands=[],hunt=[],closed=0,seen=0,grabs=0) for i in range(N)]
 try:play(Recorder(),base,h,s,pressure=pressure,trios=trios,stage=stage)
 finally:pool.close()
 records=[r for r in records if r["trio" if trios else "duo"]]

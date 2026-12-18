@@ -48,13 +48,15 @@ test('long setup hides distant seekers without hiding the partner channel',()=>{
 
 test('speed scaling applies to seekers alone, including capped commands',async()=>{
   const {physics}=await import('../../little-worlds/physics.mjs')
-  function speeds(scale){
+  function speeds(scale,moveScale=1){
     const actors=['blue','orange'].map((team,id)=>({id,team,x:0,z:id?2:-2,y:0,vy:0,heading:0}))
-    const sim=physics({actors,pieces:[],stones:[],ramps:[]},scale)
+    const sim=physics({actors,pieces:[],stones:[],ramps:[]},scale,moveScale)
     sim.step(.2,{0:{x:6},1:{x:6}})
     return actors.map(a=>a.x)
   }
   const base=speeds(1),fast=speeds(1.15)
+  const boosted=speeds(1.15,1.25)
+  for(const i of [0,1])assert.ok(Math.abs(boosted[i]/fast[i]-1.25)<1e-6)
   assert.equal(fast[0],base[0])
   assert.ok(Math.abs(fast[1]/base[1]-1.15)<1e-6)
 })
