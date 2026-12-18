@@ -12,7 +12,7 @@ The hiders have ten seconds to build. For thirty seconds a scripted seeker follo
 
 ## The Quad
 
-[The Quad](http://127.0.0.1:5188/?build=1225&layout=quad) uses stage 11. Four permanent sandstone corners surround a low circular fountain. Its basin blocks movement and leaves sightlines open. Five loose hedges occupy a sample of eight planting beds along the paths. The generator rejects starts that already enclose both hiders. The two hiders start in either northern garden. The seeker starts on the southern walk. This layout uses the existing placement policy and is selectable separately from the mixed rotation.
+[The Quad](http://127.0.0.1:5188/?build=1211&layout=quad) uses stage 11. Each quadrant draws a fixed stone corner, two parallel hedges, or a stone wall with a short hedge. The generator retries if there are fewer than two movable hedges in total or both hiders start enclosed. Both paths stay clear at spawn. Hiders start in one northern garden and the seeker starts on the southern walk. Browser inference accepts two to eight hedge tokens. The existing weights were trained on five. The fixed-size training worker still targets stages 1–10.
 
 ## Fixed sandstone walls
 

@@ -8,7 +8,7 @@ const buildings=north.map(p=>({...p,width:p.w,depth:p.d,yaw:0}))
 export function visible(w,a,b){
   if(distance(a,b)>8.5)return false
   for(const p of [...buildings,...(w.stones??[]),...w.pieces]){
-    if(p.stair||p.radius)continue // The low fountain is below eye level.
+    if(p.stair)continue
     const u=local(p,a),v=local(p,b)
     const dx=v.x-u.x||1e-10,dz=v.z-u.z||1e-10
     const cx=-u.x/dx,cz=-u.z/dz,rx=Math.abs(p.width/2/dx),rz=Math.abs(p.depth/2/dz)

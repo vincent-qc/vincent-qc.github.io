@@ -81,7 +81,7 @@ function Arena({weights}){
     batch(hall.current)
     const isQuad=building&&mode==="quad"
     island(g,isQuad)
-    const water=isQuad?courtyard(g):null
+    const updatePillars=isQuad?courtyard(g):null
     const abyss=shade(g,17,12)
     abyss.position.y=-14.2
     const params=query
@@ -107,7 +107,7 @@ function Arena({weights}){
     }
     if(building){
       $('#help').textContent='2 hiders · 1 seeker · search at 3×'
-      $('#scene').setAttribute('aria-label','Two blue dragons building cover with five hedges against one orange seeker')
+      $('#scene').setAttribute('aria-label','Two blue dragons building cover with movable hedges against one orange seeker')
       const picker=document.createElement('select')
       picker.id='layout'
       picker.setAttribute('aria-label','Hedge layout')
@@ -143,9 +143,14 @@ function Arena({weights}){
     if(preview)setupPreview()
     // Geometry uses the canonical dimensions. A randomized world may already
     // have exchanged width and depth to describe its rotated collision box.
-    const objects=furniture(g,building?Array.from({length:5},()=>({w:5,d:.8})):create().pieces)
+    const objects=furniture(g,building?Array.from({length:isQuad?8:5},()=>({w:5,d:.8})):create().pieces)
     const updateStones=building?stoneWalls(g,isQuad?8:4):null
-    updateStones?.(world.stones)
+    function syncLayout(){
+      updateStones?.(world.stones)
+      updatePillars?.(world.stones)
+      if(isQuad)objects.forEach((obj,i)=>{obj.visible=i<world.pieces.length})
+    }
+    syncLayout()
     const dragons=world.actors.map(a=>dragon(g,a.id,shade,asset))
     for(const d of dragons)d.root.scale.setScalar(sim||live&&!legacy ? liveScale : 1.05)
     const cursor=new T.Mesh(new T.RingGeometry(.78,.88,48),new T.MeshBasicMaterial({color:'#fff6b5',side:T.DoubleSide}))
@@ -156,7 +161,7 @@ function Arena({weights}){
     function reset(){
       if(live)match=newRound()
       world=match?.view??create();time=0;until=0;pressed.clear()
-      updateStones?.(world.stones)
+      syncLayout()
       sim=null
       if(preview)setupPreview()
       else if(manual)enablePhysics()
@@ -246,7 +251,6 @@ function Arena({weights}){
         else script(world,time,dt)
         invalidate()
       }
-      water?.(time)
       const who=world.actors[selected]
       if(sim)for(const d of dragons)d.root.scale.setScalar(liveScale)
       const title=live||(preview&&!manual)?summary:manual?(time<until?message:(who.team==='blue'?'Hider ':'Seeker ')+(1+selected%2)+(who.held?' · Holding '+(who.held.stair?'stairs':'hedge'):'')):beats.findLast(([at])=>time>=at)[1]

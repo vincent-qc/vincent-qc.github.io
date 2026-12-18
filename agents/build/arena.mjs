@@ -57,7 +57,7 @@ export function layout(seed,stage){
     w.pieces.length=0
     if(stage===11){
       const garden=quadLayout(w,random)
-      if(flood(w,.2,false).closed)continue
+      if(w.pieces.length<2||flood(w,.2,false).closed)continue
       return garden
     }
     const center={x:range(-1.35,1.35),z:range(-.55,1.55)}
@@ -117,10 +117,6 @@ export function flood(w,cell=.5,lockedOnly=true){
     for(let j=Math.max(0,Math.ceil((p.z+10-dz)/cell));j<=bottom;j++){
       for(let i=Math.max(0,Math.ceil((p.x+10-dx)/cell));i<=right;i++){
         const x=i*cell-10-p.x,z=j*cell-10-p.z
-        if(p.radius){
-          if(x*x+z*z<(p.radius+1.12)**2)map[j*n+i]=-1
-          continue
-        }
         const ax=Math.max(0,Math.abs(c*x-s*z)-u),az=Math.max(0,Math.abs(s*x+c*z)-v)
         if(ax*ax+az*az<1.12**2)map[j*n+i]=-1
       }

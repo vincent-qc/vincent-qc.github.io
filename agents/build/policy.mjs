@@ -1,4 +1,4 @@
-import {match,options,period,prep,end,flood} from './arena.mjs'
+import {match,dim,options,period,prep,end,flood} from './arena.mjs'
 import {affine} from '../recurrent/inference.mjs'
 
 export function policy(weights){
@@ -10,7 +10,7 @@ export function policy(weights){
   const emb=layer('emb'),query=layer('q'),key=layer('k'),fc=layer('fc'),head=layer('head'),wait=layer('wait')
   const count=weights["head.bias"].length
   return obs=>{
-    const rows=Array.from({length:5},(_,i)=>emb(obs.slice(i*16,i*16+16)).map(Math.tanh))
+    const rows=Array.from({length:obs.length/dim},(_,i)=>emb(obs.slice(i*dim,(i+1)*dim)).map(Math.tanh))
     const keys=rows.map(key),mean=new Float32Array(24),scores=[]
     rows.forEach((e,i)=>{
       const q=query(e)
@@ -18,8 +18,8 @@ export function policy(weights){
       const sum=attention.reduce((a,b)=>a+b)
       const context=e.map((_,j)=>rows.reduce((s,row,k)=>s+attention[k]*row[j]/sum,0))
       const y=fc([...e,...context]).map(Math.tanh)
-      y.forEach((x,j)=>mean[j]+=x/5)
-      scores.push(...(obs[i*16+10]?Array(count).fill(-Infinity):head(y)))
+      y.forEach((x,j)=>mean[j]+=x/rows.length)
+      scores.push(...(obs[i*dim+10]?Array(count).fill(-Infinity):head(y)))
     })
     scores.push(wait(mean)[0])
     const id=scores.indexOf(Math.max(...scores))
@@ -52,7 +52,7 @@ export function builderRound(seed,weights,stage){
         out.lock=b.lock
       }
     })
-    if(sim.t<=prep)return 'Building · '+sim.w.pieces.filter(p=>p.lock).length+'/5 locked'
+    if(sim.t<=prep)return 'Building · '+sim.w.pieces.filter(p=>p.lock).length+'/'+sim.w.pieces.length+' locked'
     const fraction=sim.hidden/Math.max(1,sim.t-prep)
     const status=sim.t>=end?(fraction>.5?'Hiders win':fraction<.5?'Seeker wins':'Draw'):
       (sealed?'Path blocked at release':'Path open at release')

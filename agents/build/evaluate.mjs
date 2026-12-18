@@ -14,9 +14,9 @@ for(const stage of stages.includes(",")||["10","11"].includes(stages)?stages.spl
     for(let j=0;j<5;j++){
       const actions=[0,1].map(id=>{
         if(net)return net(g.observe(id))
-        if(name==='idle')return 5*count
+        if(name==='idle')return g.w.pieces.length*count
         const options=g.w.pieces.flatMap((p,k)=>p.lock?[]:Array.from({length:count},(_,i)=>count*k+i))
-        return options[Math.floor(rand()*options.length)]??(5*count)
+        return options[Math.floor(rand()*options.length)]??(g.w.pieces.length*count)
       })
       fits+=actions.filter(id=>id%count>=4).length
       g.choose(actions)

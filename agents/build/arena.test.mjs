@@ -160,38 +160,43 @@ test('stone blocks sight and movement and is never a grab or lock target',()=>{
   assert.ok(!a.held&&!wall.lock)
 })
 
-test('Quad preserves its courtyard and starts with an open approach',()=>{
-  const fixed=layout(1225,11).w.stones
-  assert.equal(fixed.length,9)
-  const beds=new Set()
-  for(let seed=0;seed<100;seed++){
+test('Quad draws four valid gardens and always leaves the crossing clear',()=>{
+  const counts=new Set()
+  for(let seed=0;seed<500;seed++){
     const {w}=layout(seed,11)
-    assert.deepEqual(w.stones,fixed)
+    counts.add(w.pieces.length)
     assert.equal(w.actors.length,3)
-    assert.equal(w.pieces.length,5)
+    assert.ok(w.pieces.length>=2&&w.pieces.length<=8)
     assert.ok(!flood(w,.2,false).closed)
-    beds.add(w.pieces.map(p=>[p.x,p.z].join(',')).sort().join(';'))
-    for(const p of w.pieces){
-      assert.equal(p.depth,.8)
-      assert.ok(!p.lock)
+    for(const sx of [-1,1])for(const sz of [-1,1]){
+      const inside=p=>sx*p.x>0&&sz*p.z>0
+      const walls=w.stones.filter(inside),hedges=w.pieces.filter(inside)
+      assert.equal(walls.length+hedges.length,2)
+      if(walls.length===2)assert.notEqual(walls[0].yaw,walls[1].yaw)
+      if(hedges.length===1)assert.ok(hedges[0].width<=2.8)
+      if(hedges.length===2)assert.ok(hedges.every(p=>p.width>=3.6))
+    }
+    for(const p of [...w.stones,...w.pieces]){
+      assert.ok(Math.abs(p.x)-(p.yaw?p.depth:p.width)/2>2.5)
+      assert.ok(Math.abs(p.z)-(p.yaw?p.width:p.depth)/2>2.5)
       for(const a of w.actors)assert.ok(local(p,a).gap>=1.24)
-      for(const q of [...w.stones,...w.pieces])if(q!==p)assert.ok(clearance(p,q)>0)
+      for(const q of w.pieces)if(q!==p)assert.ok(clearance(p,q)>0)
     }
   }
-  assert.ok(beds.size>2)
+  assert.deepEqual(counts,new Set([2,3,4,5,6,7,8]))
 })
 
-test('fountain blocks travel but stays below eye level',()=>{
-  const {w}=layout(1225,11)
-  const a=w.actors[2]
-  Object.assign(a,{x:0,z:3})
-  assert.ok(visible(w,a,{x:0,z:-3,y:0}))
-  const sim=physics(w)
-  for(let i=0;i<15;i++){
-    sim.step(.1,{2:{z:-5}})
-    // The dragon can slide along the curved rim.
-    assert.ok(Math.hypot(a.x,a.z)>2.65)
+test('Quad policy and replay handle every hedge count',()=>{
+  const params=JSON.parse(readFileSync(new URL('./placement.json',import.meta.url)))
+  const seen=new Set()
+  for(let seed=0;seed<500&&seen.size<7;seed++){
+    const round=builderRound(seed,params,11)
+    const n=round.view.pieces.length
+    if(seen.has(n))continue
+    seen.add(n)
+    assert.equal(round.sample(0),'Building · 0/'+n+' locked')
+    round.sample(20)
+    for(const p of round.view.pieces)assert.ok(Number.isFinite(p.x+p.z+p.yaw))
   }
-  assert.ok(Math.hypot(a.x,a.z)<2.8)
-  assert.ok(!flood(w,.2).accessible({x:0,z:0}))
+  assert.equal(seen.size,7)
 })
