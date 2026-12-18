@@ -1,5 +1,5 @@
 import {readFileSync} from 'node:fs'
-import {match,flood} from './arena.mjs'
+import {match,flood,options as count} from './arena.mjs'
 import {rng} from '../game.mjs'
 import {policy} from './policy.mjs'
 const [name='builder',n='32',base='600000',stages='456']=process.argv.slice(2)
@@ -9,22 +9,24 @@ for(const stage of stages.includes(",")||stages==="10"?stages.split(","):stages)
   for(let i=0;i<Number(n);i++){
     const g=match(Number(base)+i,+stage)
     const rand=rng(1234567+Number(base)+i)
+    let fits=0
     const initial=flood(g.w,.2,false).closed
     for(let j=0;j<5;j++){
       const actions=[0,1].map(id=>{
         if(net)return net(g.observe(id))
-        if(name==='idle')return 20
-        const options=g.w.pieces.flatMap((p,k)=>p.lock?[]:[4*k,4*k+1,4*k+2,4*k+3])
-        return options[Math.floor(rand()*options.length)]??20
+        if(name==='idle')return 5*count
+        const options=g.w.pieces.flatMap((p,k)=>p.lock?[]:Array.from({length:count},(_,i)=>count*k+i))
+        return options[Math.floor(rand()*options.length)]??(5*count)
       })
+      fits+=actions.filter(id=>id%count>=4).length
       g.choose(actions)
       for(let k=0;k<20;k++)g.step()
     }
     const closed=flood(g.w,.2).closed,locks=g.locks,moved=g.moved
     const leak=g.exposure(flood(g.w,.2))
     while(g.t<400)g.step()
-    stats.push({seed:Number(base)+i,initial,closed,leak,locks,moved,hidden:g.hidden/300})
+    stats.push({seed:Number(base)+i,initial,closed,fits,leak,locks,moved,hidden:g.hidden/300})
   }
   const sum=k=>stats.reduce((s,r)=>s+Number(r[k]),0)
-  console.log(JSON.stringify({name,n,stage,initial:sum('initial'),closed:sum('closed'),new:stats.filter(r=>!r.initial&&r.closed).length,locks:sum('locks')/n,moved:sum('moved')/n,leak:sum('leak')/n,hidden:sum('hidden')/n,examples:stats.filter(r=>r.closed&&!r.initial&&r.moved>=3).slice(0,3)}))
+  console.log(JSON.stringify({name,n,stage,initial:sum('initial'),closed:sum('closed'),new:stats.filter(r=>!r.initial&&r.closed).length,fits:sum('fits')/n,locks:sum('locks')/n,moved:sum('moved')/n,leak:sum('leak')/n,hidden:sum('hidden')/n,examples:stats.filter(r=>r.closed&&!r.initial&&r.moved>=3).sort((a,b)=>b.hidden-a.hidden).slice(0,3)}))
 }

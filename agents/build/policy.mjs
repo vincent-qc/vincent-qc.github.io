@@ -1,4 +1,4 @@
-import {match,period,prep,end,flood} from './arena.mjs'
+import {match,options,period,prep,end,flood} from './arena.mjs'
 import {affine} from '../recurrent/inference.mjs'
 
 export function policy(weights){
@@ -8,6 +8,7 @@ export function policy(weights){
     return x=>affine(matrix,bias,x)
   }
   const emb=layer('emb'),query=layer('q'),key=layer('k'),fc=layer('fc'),head=layer('head'),wait=layer('wait')
+  const count=weights["head.bias"].length
   return obs=>{
     const rows=Array.from({length:5},(_,i)=>emb(obs.slice(i*16,i*16+16)).map(Math.tanh))
     const keys=rows.map(key),mean=new Float32Array(24),scores=[]
@@ -18,10 +19,11 @@ export function policy(weights){
       const context=e.map((_,j)=>rows.reduce((s,row,k)=>s+attention[k]*row[j]/sum,0))
       const y=fc([...e,...context]).map(Math.tanh)
       y.forEach((x,j)=>mean[j]+=x/5)
-      scores.push(...(obs[i*16+10]?Array(4).fill(-Infinity):head(y)))
+      scores.push(...(obs[i*16+10]?Array(count).fill(-Infinity):head(y)))
     })
     scores.push(wait(mean)[0])
-    return scores.indexOf(Math.max(...scores))
+    const id=scores.indexOf(Math.max(...scores))
+    return Math.floor(id/count)*options+id%count
   }
 }
 

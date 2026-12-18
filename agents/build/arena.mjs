@@ -1,3 +1,4 @@
+import {placements,yawError} from './placement.mjs'
 import {candidate} from './layouts.mjs'
 import {steering} from './steering.mjs'
 import {create,north} from '../../little-worlds/fort.mjs'
@@ -57,6 +58,7 @@ export function layout(seed,stage){
       let yaw=angle+range(-jitter,jitter)
       let width=stage>=5?range(3.9,7.4):range(4.25,4.95)
       if(stage>6)({x,z,yaw,width}=candidate(stage,i,range,center,rot))
+      if(stage>=5)width*=.85
       const depth=.8
       const p={x,z,yaw,width,depth,w:width,d:depth,angle:0,lock:loose||stage>6?null:'blue',held:null,stair:false}
       if(Math.abs(x)+extent(p,1,0)>10.83||Math.abs(z)+extent(p,0,1)>10.83||
@@ -136,7 +138,7 @@ export function flood(w,cell=.5,lockedOnly=true){
   }}
 }
 
-export const dim=16,options=4
+export const dim=16,options=6
 export function match(seed,stage=6){
   const {w,center}=layout(seed,stage)
   const engine=physics(w),[left,right,seeker]=w.actors
@@ -162,6 +164,7 @@ export function match(seed,stage=6){
     const f=flood(w)
     return (f.closed?1:0)-.85*exposure(f)+f.length.reduce((s,d)=>s+Math.min(d,24)/96,0)
   }
+  const place=placements(center,left)
   const steer=steering(w,center)
   let prior=potential(),waypoint=null
   function observe(i){
@@ -175,19 +178,26 @@ export function match(seed,stage=6){
     }
     return out
   }
-  // Options share a feedback controller. They choose a piece and a pull
-  // distance (0, 1.5, 3 or 4.5 units), then latch it if within reach.
+  // Four radial pulls plus two ranked placements on vacant sides.
+  // Reserve simultaneous targets only after resolving piece conflicts.
   function choose(actions){
     for(let i=0;i<2;i++){
       const id=actions[i],p=w.pieces[Math.floor(id/options)]
+      if(blue[i].held)continue
       task[i]=null
-      if(!p||p.lock)continue
-      const d=unit(p,center),amount=id%options*1.5
-      task[i]={p,goal:{x:p.x+d.x*amount,z:p.z+d.z*amount},start:{x:p.x,z:p.z},amount}
+      if(!p||p.lock||p.held)continue
+      const d=unit(p,center),amount=Math.min(3,id%options)*1.5
+      task[i]={p,goal:{x:p.x+d.x*amount,z:p.z+d.z*amount},start:{x:p.x,z:p.z},amount,since:state.t}
     }
     if(task[0]&&task[0].p===task[1]?.p){
       const p=task[0].p
       task[dist(left,p)>dist(right,p)?0:1]=null
+    }
+    let reserved=task.find(job=>job?.p.held)?.goal
+    for(const [i,job] of task.entries()){
+      if(!job||job.p.held||actions[i]%options<4)continue
+      const goal=place(job.p,w.pieces,reserved,actions[i]%options-4)
+      if(goal)job.goal=reserved=goal
     }
   }
   function motor(a,target,speed){
@@ -199,9 +209,14 @@ export function match(seed,stage=6){
     const job=task[i]
     if(!job)return motor(a,{x:center.x+(i?1.4:-1.4),z:center.z},3.7)
     const {p,goal,start,amount}=job
+    const error=goal.yaw===undefined?0:yawError(goal.yaw,p.yaw)
     const ready=engine.nearest(a)===p
     if(ready&&!a.held&&amount)engine.action(a,'grab')
-    if(ready&&(!amount||dist(p,goal)<.28||state.t%period===period-1)){
+    // Give a long carry one extra decision period before committing the lock.
+    const arrived=dist(p,goal)<.28&&Math.abs(error)<.11
+    const extend=goal.yaw!==undefined&&a.held&&state.t-job.since<period&&
+      state.t<prep-1&&(dist(p,goal)>.85||Math.abs(error)>.32)
+    if(ready&&(!amount||arrived||(state.t%period===period-1&&!extend))){
       if(engine.action(a,'lock')==='Locked'){
         state.locks++
         if(dist(p,start)>.65)state.moved++
@@ -210,7 +225,9 @@ export function match(seed,stage=6){
       return {}
     }
     if(!a.held)return motor(a,p,5.3)
-    return motor(a,{x:a.x+goal.x-p.x,z:a.z+goal.z-p.z},4.35)
+    const cmd=motor(a,{x:a.x+goal.x-p.x,z:a.z+goal.z-p.z},4.35)
+    if(Math.abs(error)>.08)cmd.turn=Math.sign(error)
+    return cmd
   }
   function step(){
     const inputs={}

@@ -11,13 +11,13 @@ random.seed(97)
 N,WORKERS=96,8
 
 class Actor(nn.Module):
-    def __init__(self):
+    def __init__(self,place=False):
         super().__init__()
         self.emb=nn.Linear(16,24)
         self.q=nn.Linear(24,12)
         self.k=nn.Linear(24,12)
         self.fc=nn.Linear(48,24)
-        self.head=nn.Linear(24,4)
+        self.head=nn.Linear(24,6 if place else 4)
         self.wait=nn.Linear(24,1)
         self.value=nn.Linear(24,1)
     def forward(self,x):
@@ -44,18 +44,27 @@ class Pool:
         for p in self.ps:
             p.stdin.close();p.wait()
 
-def train(pool,extend=False):
+def train(pool,extend=False,place=False):
     start=time.time()
-    net=Actor()
+    net=Actor(place)
+    extend=extend or place
     if extend:
-        state=json.loads((ROOT/'builder.json').read_text())
+        state=json.loads((ROOT/('mixed.json' if place else 'builder.json')).read_text())
+        if place:
+            for key in ('head.weight','head.bias'):
+                state[key].extend([state[key][3],state[key][2]])
+            # Start with a preference for the new carry skills to ensure exploration.
+            state['head.bias'][4]+=3
+            state['head.bias'][5]+=1
         net.load_state_dict({**net.state_dict(),**{k:torch.tensor(v) for k,v in state.items()}})
     opt=torch.optim.Adam(net.parameters(),lr=.001 if extend else .003)
     prefix='snap-mix' if extend else 'snap'
     base=810000 if extend else 500000
+    if place:
+        prefix,base='snap-carry',910000
     level=1
     rounds=0
-    for j in range(80 if extend else 132):
+    for j in range(120 if place else 80 if extend else 132):
         # Rehearse easier levels, then mix freely scattered and radial starts.
         levels=[level if i<72 or level==1 else (5 if level==6 else random.randrange(1,level)) for i in range(N)]
         if extend:
@@ -64,6 +73,7 @@ def train(pool,extend=False):
         x,_=pool.run(reset=[[base+j*N+i,l] for i,l in enumerate(levels)])
         weight=1.6*min(1,max(0,(118-j)/58))
         if extend:weight=1.6*min(1,max(0,(68-j)/30))
+        if place:weight=2*min(1,max(0,(108-j)/40))
         history=[]
         with torch.no_grad():
             for t in range(5):
@@ -102,7 +112,8 @@ def train(pool,extend=False):
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--extend',action='store_true')
+    parser.add_argument("--place",action="store_true")
     args=parser.parse_args()
     pool=Pool()
-    try:train(pool,args.extend)
+    try:train(pool,args.extend,args.place)
     finally:pool.close()
