@@ -1,3 +1,4 @@
+import {builderRound} from '../agents/build/policy.mjs'
 import {openRound} from '../agents/recurrent/open-replay.mjs'
 import {neuralRound} from '../agents/recurrent/replay.mjs'
 import {round} from '../agents/live.mjs'
@@ -29,12 +30,13 @@ function shade(parent,w,d){
 
 const query=new URLSearchParams(location.search)
 const liveScale=.98
-const trained=query.has('agents')&&!query.has('first')&&!query.has('linear')
+const building=query.has('build')
+const trained=building||query.has('agents')&&!query.has('first')&&!query.has('linear')
 const openPolicy=trained&&query.has('open')&&!query.has('previous')
 function LearnedArena(){
-  const file=openPolicy?(query.has('scratch')?'open.bin':'bootstrap.bin'):'actors.bin'
+  const file=building?'builder.json':openPolicy?(query.has('scratch')?'open.bin':'bootstrap.bin'):'actors.bin'
   const weights=useLoader(T.FileLoader,file,loader=>loader.setResponseType('arraybuffer'))
-  return <Arena weights={weights}/>
+  return <Arena weights={building?JSON.parse(new TextDecoder().decode(weights)):weights}/>
 }
 function Arena({weights}){
   const hall=useRef(),root=useRef(),loop=useRef()
@@ -75,7 +77,7 @@ function Arena({weights}){
     const abyss=shade(g,17,12)
     abyss.position.y=-14.2
     const params=query
-    const live=params.has('agents')
+    const live=building||params.has('agents')
     const preview=!live&&params.has('physics')
     const joining=preview&&params.get('physics')==='join'
     if(preview){
@@ -87,13 +89,21 @@ function Arena({weights}){
       }
     }
     const legacy=live&&params.has('first')
-    let seed=Number(params.get('agents'))||Math.floor(Math.random()*1000000)
-    const newRound=()=>openPolicy?openRound(seed,weights):trained?neuralRound(seed,weights,params.has('open')):round(seed,legacy)
+    let seed=Number(params.get(building?'build':'agents'))||Math.floor(Math.random()*1000000)
+    const newRound=()=>building?builderRound(seed,weights,params.has('scatter')?6:5):openPolicy?openRound(seed,weights):trained?neuralRound(seed,weights,params.has('open')):round(seed,legacy)
     let match=live?newRound():null,summary='Live · Hiders preparing'
     if(trained){
       $('#help').textContent='Recurrent PPO · 2 vs 2'
       $('#joins').textContent=params.has('open')?'Fort layouts':'Open layouts'
       $('#joins').href=params.has('open')?'?agents':'?agents&open'
+    }
+    if(building){
+      $('#help').textContent='2 hiders · 1 seeker · search at 3×'
+      $('#scene').setAttribute('aria-label','Two blue dragons building cover with five hedges against one orange seeker')
+      $('#joins').textContent=params.has('scatter')?'Ring start':'Scattered start'
+      $('#joins').href=params.has('scatter')?'?build':'?build&scatter'
+      $('#physics').href='?agents&open'
+      $('#physics').textContent='Open play'
     }
     if(live){
       $('#agents').href='./'
@@ -120,7 +130,7 @@ function Arena({weights}){
     if(preview)setupPreview()
     // Geometry uses the canonical dimensions. A randomized world may already
     // have exchanged width and depth to describe its rotated collision box.
-    const objects=furniture(g,create().pieces)
+    const objects=furniture(g,building?Array.from({length:5},()=>({w:5,d:.8})):create().pieces)
     const dragons=world.actors.map(a=>dragon(g,a.id,shade,asset))
     for(const d of dragons)d.root.scale.setScalar(sim||live&&!legacy ? liveScale : 1.05)
     const cursor=new T.Mesh(new T.RingGeometry(.78,.88,48),new T.MeshBasicMaterial({color:'#fff6b5',side:T.DoubleSide}))
@@ -226,6 +236,7 @@ function Arena({weights}){
       if($('#status').textContent!==title)$('#status').textContent=title
       world.pieces.forEach((p,i)=>{
         const {root,icon,locks}=objects[i]
+        if(building)root.children[0].scale.x=p.width/5
         const yaw=p.yaw??p.angle*Math.PI/2
         if(root.position.x!==p.x||root.position.z!==p.z||root.rotation.y!==yaw)gl.shadowMap.needsUpdate=true
         root.position.set(p.x,0,p.z)
@@ -247,10 +258,10 @@ function Arena({weights}){
         }
         d.root.position.set(a.x,y,a.z)
         d.heading=a.heading
-        d.caught=(!manual&&time>=23.2||trained&&summary.startsWith('Seekers win'))&&!d.seeker
+        d.caught=(!manual&&time>=23.2||trained&&summary.startsWith('Seeker'))&&!d.seeker
         // Cap the running cadence instead of cycling the paws five times per second.
         const gait=live&&!legacy?Math.min(a.speed,3.65):a.speed
-        d.pose(time,elapsed,gait,(!manual&&time>=23.2||trained&&summary.startsWith('Seekers win'))&&d.seeker,
+        d.pose(time,elapsed,gait,(!manual&&time>=23.2||trained&&summary.startsWith('Seeker'))&&d.seeker,
           !manual&&(trained?summary.startsWith('Building'):time<(live?2:12.5))&&d.seeker,
           !d.seeker&&(trained?summary.startsWith('Cover ready'):!live&&!manual&&time>=12.3&&time<21))
         if(climbing){

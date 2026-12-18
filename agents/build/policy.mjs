@@ -50,7 +50,7 @@ export function builderRound(seed,weights,stage){
         out.lock=b.lock
       }
     })
-    if(sim.t<prep)return 'Building · '+sim.w.pieces.filter(p=>p.lock).length+'/5 locked'
+    if(sim.t<=prep)return 'Building · '+sim.w.pieces.filter(p=>p.lock).length+'/5 locked'
     const fraction=sim.hidden/Math.max(1,sim.t-prep)
     const status=sim.t>=end?(fraction>.5?'Hiders win':fraction<.5?'Seeker wins':'Draw'):
       (sealed?'Enclosed at release':'Open at release')

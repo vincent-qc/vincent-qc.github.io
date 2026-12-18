@@ -1,12 +1,9 @@
 """Score candidate policies on a common held-out pool of both starts."""
 from concurrent.futures import ThreadPoolExecutor
-import json, subprocess, shutil, time
+import json, subprocess, shutil
 from pathlib import Path
 root=Path(__file__).resolve().parent
 def score(name):
-    for _ in range(120):
-        if (root/f'{name}.json').exists():break
-        time.sleep(1)
     results=subprocess.check_output(['node','evaluate.mjs',name,'32','600000','56'],cwd=root,text=True)
     rows=[json.loads(row) for row in results.splitlines()]
     value=sum(2*r['new']/32+r['hidden'] for r in rows)

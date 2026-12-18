@@ -1,15 +1,22 @@
 import {readFileSync} from 'node:fs'
 import {match,flood} from './arena.mjs'
+import {rng} from '../game.mjs'
 import {policy} from './policy.mjs'
 const [name='builder',n='32',base='600000',stages='456']=process.argv.slice(2)
-const net=policy(JSON.parse(readFileSync(new URL(name+'.json',import.meta.url))))
+const net=['random','idle'].includes(name)?null:policy(JSON.parse(readFileSync(new URL(name+'.json',import.meta.url))))
 for(const stage of stages){
   const stats=[]
   for(let i=0;i<Number(n);i++){
     const g=match(Number(base)+i,+stage)
+    const rand=rng(1234567+Number(base)+i)
     const initial=flood(g.w,.2,false).closed
     for(let j=0;j<5;j++){
-      const actions=[0,1].map(id=>net(g.observe(id)))
+      const actions=[0,1].map(id=>{
+        if(net)return net(g.observe(id))
+        if(name==='idle')return 20
+        const options=g.w.pieces.flatMap((p,k)=>p.lock?[]:[4*k,4*k+1,4*k+2,4*k+3])
+        return options[Math.floor(rand()*options.length)]??20
+      })
       g.choose(actions)
       for(let k=0;k<20;k++)g.step()
     }
