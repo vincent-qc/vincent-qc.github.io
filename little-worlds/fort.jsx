@@ -27,6 +27,7 @@ function shade(parent,w,d){
 }
 
 const query=new URLSearchParams(location.search)
+const liveScale=.98
 const trained=query.has('agents')&&!query.has('first')&&!query.has('linear')
 function LearnedArena(){
   const weights=useLoader(T.FileLoader,'actors.bin',loader=>loader.setResponseType('arraybuffer'))
@@ -118,7 +119,7 @@ function Arena({weights}){
     // have exchanged width and depth to describe its rotated collision box.
     const objects=furniture(g,create().pieces)
     const dragons=world.actors.map(a=>dragon(g,a.id,shade,asset))
-    for(const d of dragons)d.root.scale.setScalar(sim||live&&!legacy ? .92 : 1.05)
+    for(const d of dragons)d.root.scale.setScalar(sim||live&&!legacy ? liveScale : 1.05)
     const cursor=new T.Mesh(new T.RingGeometry(.78,.88,48),new T.MeshBasicMaterial({color:'#fff6b5',side:T.DoubleSide}))
     cursor.rotation.x=-Math.PI/2
     g.add(cursor)
@@ -130,7 +131,7 @@ function Arena({weights}){
       sim=null
       if(preview)setupPreview()
       else if(manual)enablePhysics()
-      dragons.forEach((d,i)=>{d.resetPose();d.root.scale.setScalar(sim||live&&!legacy ? .92 : 1.05);d.root.rotation.y=world.actors[i].heading})
+      dragons.forEach((d,i)=>{d.resetPose();d.root.scale.setScalar(sim||live&&!legacy ? liveScale : 1.05);d.root.rotation.y=world.actors[i].heading})
       gl.shadowMap.needsUpdate=true
       invalidate()
     }
@@ -217,7 +218,7 @@ function Arena({weights}){
         invalidate()
       }
       const who=world.actors[selected]
-      if(sim)for(const d of dragons)d.root.scale.setScalar(.92)
+      if(sim)for(const d of dragons)d.root.scale.setScalar(liveScale)
       const title=live||(preview&&!manual)?summary:manual?(time<until?message:(who.team==='blue'?'Hider ':'Seeker ')+(1+selected%2)+(who.held?' · Holding '+(who.held.stair?'stairs':'hedge'):'')):beats.findLast(([at])=>time>=at)[1]
       if($('#status').textContent!==title)$('#status').textContent=title
       world.pieces.forEach((p,i)=>{
