@@ -174,3 +174,32 @@ export function furniture(parent,pieces){
     return root
   })
 }
+
+// Reuse four batched sandstone meshes across resets. Scale only the long axis.
+export function stoneWalls(parent){
+  const colors=['#c7a27a','#e0bd92','#d5b28c','#e8caa0','#d8b990']
+  const roots=Array.from({length:4},(_,index)=>{
+    const root=group(parent)
+    lowBox(root,'#997b5f',0,.78,0,4.43,1.54,.85)
+    for(let row=0;row<3;row++){
+      const count=row===1?5:4
+      let start=-2.25
+      for(let j=0;j<count;j++){
+        const length=row===1&&(j===0||j===4)?.5625:1.125
+        box(root,colors[(index+j*3+row*2)%5],start+length/2,.26+row*.52,0,length-.024,.504,.95,.049)
+        start+=length
+      }
+    }
+    for(let j=-1;j<=1;j++)box(root,'#efd4aa',1.53*j,height-.12,0,1.515,.24,1.06,.056)
+    batch(root)
+    return root
+  })
+  return walls=>roots.forEach((root,i)=>{
+    const wall=walls[i]
+    root.visible=!!wall
+    if(!wall)return
+    root.position.set(wall.x,0,wall.z)
+    root.rotation.y=wall.yaw
+    root.scale.x=wall.width/4.5
+  })
+}

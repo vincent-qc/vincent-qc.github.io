@@ -10,7 +10,7 @@ const headings=Array.from({length:24},(_,j)=>[Math.sin(j*Math.PI/12),Math.cos(j*
 // opening is too narrow to walk through. Keep the current target on close ties.
 export function steering(w,center){
   const [left,right,a]=w.actors
-  const obstacles=[...buildings,...w.pieces]
+  const obstacles=[...buildings,...(w.stones??[]),...w.pieces]
   let vx=0,vz=0,target=null,angle=null,patrol=null
   return function steer(waypoint){
     const candidates=[left,right].filter(b=>visible(w,a,b))

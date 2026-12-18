@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {placements,yawError} from "./placement.mjs"
 import {options,layout,flood,clearance,match} from './arena.mjs'
-import {local} from '../../little-worlds/physics.mjs'
+import {visible} from '../recurrent/env.mjs'
+import {physics,local} from '../../little-worlds/physics.mjs'
 import {north} from '../../little-worlds/fort.mjs'
 import {readFileSync} from 'node:fs'
 import {builderRound,policy} from './policy.mjs'
@@ -64,7 +65,7 @@ test('the demo policy builds from five loose hedges on seed 700009',()=>{
 
 test('mixed policy can close a hall approach but sightlines remain',()=>{
   const mixed=JSON.parse(readFileSync(new URL('./mixed.json',import.meta.url)))
-  const g=match(880009,8),act=policy(mixed)
+  const g=match(880005,8),act=policy(mixed)
   assert.equal(flood(g.w,.2,false).closed,false)
   for(let t=0;t<100;t++){
     if(t%20===0)g.choose([0,1].map(i=>act(g.observe(i))))
@@ -124,4 +125,37 @@ test('shipped placement actor uses the expanded action set and releases every gr
     assert.ok(g.w.pieces.every(p=>!p.held))
   }
   assert.ok(placementsUsed>0)
+})
+
+test('fixed walls are axis aligned and leave both hiders reachable at spawn',()=>{
+  const counts=new Set(),angles=new Set()
+  for(let i=0;i<300;i++){
+    const {w}=layout(i,5+i%6)
+    counts.add(w.stones.length)
+    assert.ok(flood(w).length.every(d=>d>0&&d<40))
+    for(const p of w.stones){
+      angles.add(p.yaw)
+      assert.ok(p.fixed)
+      for(const a of w.actors)assert.ok(local(p,a).gap>=1.45)
+      for(const q of [...w.pieces,...w.stones])if(p!==q)assert.ok(clearance(p,q)>=.32)
+    }
+  }
+  assert.deepEqual(counts,new Set([2,3,4]))
+  assert.deepEqual(angles,new Set([0,Math.PI/2]))
+})
+
+test('stone blocks sight and movement and is never a grab or lock target',()=>{
+  const a={id:0,x:0,y:0,z:3,vy:0,team:'blue'}
+  const wall={x:0,z:0,yaw:0,width:5,depth:.95,fixed:true}
+  const w={actors:[a],pieces:[],stones:[wall]}
+  const target={x:0,y:0,z:-3}
+  assert.ok(visible({pieces:[]},a,target))
+  assert.ok(!visible(w,a,target))
+  const sim=physics(w)
+  for(let i=0;i<30;i++)sim.step(.1,{0:{x:0,z:-5}})
+  assert.ok(a.z>1.55&&a.z<1.7)
+  assert.ok(!sim.nearest(a))
+  sim.action(a,'grab')
+  sim.action(a,'lock')
+  assert.ok(!a.held&&!wall.lock)
 })

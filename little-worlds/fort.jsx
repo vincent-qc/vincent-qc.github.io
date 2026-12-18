@@ -11,7 +11,7 @@ import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import Hall from '../old/src/scenes/about/hammerschlag/hammerschlag'
 import {batch} from './batch'
-import {island,furniture} from './island'
+import {island,furniture,stoneWalls} from './island'
 import {dragon} from './bots'
 import {physics,local} from './physics.mjs'
 import {create,beats,script,height,level} from './fort.mjs'
@@ -141,6 +141,8 @@ function Arena({weights}){
     // Geometry uses the canonical dimensions. A randomized world may already
     // have exchanged width and depth to describe its rotated collision box.
     const objects=furniture(g,building?Array.from({length:5},()=>({w:5,d:.8})):create().pieces)
+    const updateStones=building?stoneWalls(g):null
+    updateStones?.(world.stones)
     const dragons=world.actors.map(a=>dragon(g,a.id,shade,asset))
     for(const d of dragons)d.root.scale.setScalar(sim||live&&!legacy ? liveScale : 1.05)
     const cursor=new T.Mesh(new T.RingGeometry(.78,.88,48),new T.MeshBasicMaterial({color:'#fff6b5',side:T.DoubleSide}))
@@ -151,6 +153,7 @@ function Arena({weights}){
     function reset(){
       if(live)match=newRound()
       world=match?.view??create();time=0;until=0;pressed.clear()
+      updateStones?.(world.stones)
       sim=null
       if(preview)setupPreview()
       else if(manual)enablePhysics()

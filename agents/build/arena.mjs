@@ -28,6 +28,25 @@ export function clearance(a,b){
   return gap
 }
 
+// Independent stream keeps hedge draws stable when scenery changes.
+function addStones(w,seed){
+  const random=rng(Math.imul(seed,1597334677)^2447)
+  const count=2+Math.floor(random()*3)
+  w.stones=[]
+  for(let n=0;n<400&&w.stones.length<count;n++){
+    const yaw=random()<.5?0:Math.PI/2
+    const p={fixed:true,yaw,width:3.2+random()*2.6,depth:.95}
+    p.x=(2*random()-1)*(10.6-extent(p,1,0))
+    p.z=(2*random()-1)*(10.6-extent(p,0,1))
+    if(w.actors.some(a=>local(p,a).gap<1.45))continue
+    if([...w.pieces,...buildings,...w.stones].some(q=>clearance(p,q)<.32))continue
+    w.stones.push(p)
+    // Neither dragon may start cut off by permanent obstacles alone.
+    if(flood(w).length.some(d=>d===40||d===0))w.stones.pop()
+  }
+  return w.stones.length===count
+}
+
 export function layout(seed,stage){
   const random=rng(Math.imul(seed,2654435761)^8017)
   const range=(l,h)=>l+(h-l)*random()
@@ -73,6 +92,7 @@ export function layout(seed,stage){
       const j=Math.floor(random()*(i+1))
       ;[w.pieces[i],w.pieces[j]]=[w.pieces[j],w.pieces[i]]
     }
+    if(stage>=5&&!addStones(w,seed))continue
     return {w,center}
   }
   throw Error('Could not place hedges '+seed+' '+stage)
@@ -81,7 +101,7 @@ export function layout(seed,stage){
 // Flood only rigid barriers. Unlocked walls can be shoved by the seeker.
 export function flood(w,cell=.5,lockedOnly=true){
   const n=Math.round(20/cell)+1, map=new Int16Array(n*n),queue=new Int32Array(n*n)
-  for(const p of [...buildings,...w.pieces]){
+  for(const p of [...buildings,...(w.stones??[]),...w.pieces]){
     if(lockedOnly&&p.lock===null)continue
     const fixed=p.lock===undefined
     const c=Math.cos(p.yaw),s=Math.sin(p.yaw)
@@ -147,7 +167,7 @@ export function match(seed,stage=6){
   // Sample plausible viewing positions reachable from outside. Only locked
   // pieces count for this shaping term so a loose wall cannot earn credit.
   function exposure(f){
-    const barriers={pieces:w.pieces.filter(p=>p.lock)}
+    const barriers={stones:w.stones,pieces:w.pieces.filter(p=>p.lock)}
     let rays=0,leaks=0
     for(let i=0;i<24;i++){
       const angle=i*Math.PI/12
@@ -164,7 +184,7 @@ export function match(seed,stage=6){
     const f=flood(w)
     return (f.closed?1:0)-.85*exposure(f)+f.length.reduce((s,d)=>s+Math.min(d,24)/96,0)
   }
-  const place=placements(center,left)
+  const place=placements(center,left,w.stones)
   const steer=steering(w,center)
   let prior=potential(),waypoint=null
   function observe(i){

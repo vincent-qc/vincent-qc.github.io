@@ -10,6 +10,10 @@ A feedback controller approaches, grabs, translates and turns the piece with the
 
 The hiders have ten seconds to build. For thirty seconds a scripted seeker follows a shortest ground route through unlocked pieces and patrols when cut off. Hiders flee if seen. The search runs at triple speed in the viewer. Visibility and reachability differ because a sightline can pass through a gap smaller than a dragon.
 
+## Fixed sandstone walls
+
+[Stone wall demo](http://127.0.0.1:5188/?build=960007&layout=lanes). Each stage from 5 through 10 adds two to four static walls, 3.2–5.8 units long and 0.95 thick. They are horizontal or vertical and separate from the five interactive hedges. Stone affects collision, sight, routing and placement checks. The existing actor still observes only five hedge tokens. It has not been retrained with stone. Measurements below predate stone walls and can be reproduced at 65827b9.
+
 ## Short-hedge placement
 
 Run from this directory with the checked-in mixed.json. The evaluation script replaces placement.json, which the viewer uses for all six starts.

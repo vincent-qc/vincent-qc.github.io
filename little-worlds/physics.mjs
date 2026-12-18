@@ -74,6 +74,7 @@ export function physics(world){
     add(box(sign*(limit+1),0,2,26,{isStatic:true}))
     add(box(0,sign*(limit+1),26,2,{isStatic:true}))
   }
+  for(const p of world.stones??[])add(box(p.x,p.z,p.width,p.depth,{angle:-p.yaw,isStatic:true}))
   for(const p of north)add(box(p.x,p.z,p.w,p.d,{isStatic:true}))
   for(const p of world.pieces){
     p.width=p.angle%2?p.d:p.w
