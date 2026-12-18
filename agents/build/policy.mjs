@@ -121,7 +121,7 @@ export function builderRound(seed,weights,stage){
   const replay=records?.[((seed-1)%records.length+records.length)%records.length]
   if(replay)seed=replay.seed
   const direct=!!replay?.commands
-  const act=direct?null:policy(weights),sim=direct?directGame(seed).sim:match(seed,stage,act.learnLocks,5,act.motor,!!replay)
+  const act=direct?null:policy(weights),sim=direct?directGame(seed,false,replay.duo).sim:match(seed,stage,act.learnLocks,5,act.motor,!!replay)
   let seen=0
   const {prep,end}=sim
   const plan=direct?null:replay?.plan??(stage===11?planQuad(seed,act):null)
@@ -149,8 +149,8 @@ export function builderRound(seed,weights,stage){
     const u=frame-sim.t+1
     dst.forEach((out,i)=>{
       const a=prev[i],b=src[i]
-      for(const k of ['x','z',i<3?'y':'yaw'])out[k]=a[k]+(b[k]-a[k])*u
-      if(i<3){
+      for(const k of ['x','z',i<view.actors.length?'y':'yaw'])out[k]=a[k]+(b[k]-a[k])*u
+      if(i<view.actors.length){
         out.speed=frame>=end?0:Math.hypot(b.x-a.x,b.z-a.z)*10
         out.heading=b.heading
         out.found=!!b.found
