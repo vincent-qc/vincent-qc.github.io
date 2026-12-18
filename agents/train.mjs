@@ -1,3 +1,5 @@
+import chase from './chase.json' with {type:'json'}
+import first from './first.json' with {type:'json'}
 import {Worker,isMainThread,parentPort} from 'node:worker_threads'
 import {writeFileSync} from 'node:fs'
 import {rng,features,play} from './game.mjs'
@@ -16,24 +18,24 @@ if(!isMainThread){
   const rand=rng(9876)
   const gaussian=()=>Math.sqrt(-2*Math.log(1-rand()))*Math.cos(2*Math.PI*rand())
   const mean=xs=>xs.reduce((s,x)=>s+x,0)/xs.length
-  const scales=[3,1,.6,.35,.3,.9,.45,.5,.25,.5,.5,.2]
-  const baseline=[1,-1].map(sign=>features.map((_,i)=>i===1?sign:0))
-  const policies=baseline.map(v=>v.slice())
-  const deviations=baseline.map(()=>scales.slice())
-  const history=[baseline]
+  const scales=[1.6,.55,.4,.22,.14,.5,.32,.35,.25,.4,.4,.35,1.4,1,.5,.45,.45]
+  const baseline=[first.blue,first.orange].map(v=>[...v,0,0,0,0,0])
+  const policies=[chase.blue,chase.orange]
+  const deviations=baseline.map(()=>scales.map(s=>s*.58))
+  const history=[baseline,policies.slice()]
   // Cross-entropy policy search. Share the same opponents and layouts
   // across each population so differences reflect decisions, not seed luck.
-  for(let gen=0;gen<16;gen++){
+  for(let gen=0;gen<4;gen++){
     const next=[]
     for(const side of [0,1]){
-      const population=Array.from({length:16},(_,i)=>policies[side].map((m,j)=>i?m+deviations[side][j]*gaussian():m))
-      const trials=Array.from({length:12},(_,i)=>[
-        1000+gen*12+i,(i<3?baseline:i<6?history[Math.floor(rand()*history.length)]:policies)[1-side]
+      const population=Array.from({length:10},(_,i)=>policies[side].map((m,j)=>i?m+deviations[side][j]*gaussian():m))
+      const trials=Array.from({length:8},(_,i)=>[
+        2000+gen*8+i,(i<2?baseline:i<4?history[Math.floor(rand()*history.length)]:policies)[1-side]
       ])
       const jobs=population.flatMap(v=>trials.map(([seed,other])=>side?[seed,other,v]:[seed,v,other]))
       const results=await evaluate(jobs)
-      const scored=population.map((v,i)=>({v,score:mean(results.slice(i*12,i*12+12).map(([r])=>side?1-r:r))}))
-      const elite=scored.sort((a,b)=>b.score-a.score).slice(0,4)
+      const scored=population.map((v,i)=>({v,score:mean(results.slice(i*8,i*8+8).map(([r])=>side?1-r:r))}))
+      const elite=scored.sort((a,b)=>b.score-a.score).slice(0,3)
       next.push(features.map((_,j)=>{
         const m=mean(elite.map(e=>e.v[j]))
         const sd=Math.sqrt(mean(elite.map(e=>(e.v[j]-m)**2)))
@@ -48,12 +50,12 @@ if(!isMainThread){
   // Select each role against a fixed mixed pool on separate validation maps.
   const best=[]
   for(const side of [0,1]){
-    const jobs=history.flatMap(pair=>Array.from({length:48},(_,i)=>{
-      const opponent=history[[0,8,16][i%3]][1-side]
-      return side?[3000+i,opponent,pair[side]]:[3000+i,pair[side],opponent]
+    const jobs=history.flatMap(pair=>Array.from({length:18},(_,i)=>{
+      const opponent=history[[0,1,5][i%3]][1-side]
+      return side?[3100+i,opponent,pair[side]]:[3100+i,pair[side],opponent]
     }))
     const results=await evaluate(jobs)
-    const scores=history.map((_,i)=>mean(results.slice(i*48,i*48+48).map(([r])=>side?1-r:r)))
+    const scores=history.map((_,i)=>mean(results.slice(i*18,i*18+18).map(([r])=>side?1-r:r)))
     best[side]=scores.indexOf(Math.max(...scores))
     console.log('validation',side,scores,'best',best[side])
   }

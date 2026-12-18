@@ -25,7 +25,7 @@ export function round(seed,legacy=false){
         out.speed=time>=ticks*dt?0:o.speed
       }
     })
-    if(time<prep*dt)return 'Live · Hiders preparing'
+    if(sim.tick<=prep)return 'Live · Hiders preparing'
     if(time>=ticks*dt){
       const fraction=sim.hidden/(2*(ticks-prep))
       const result=fraction>.5?'Hiders win':fraction<.5?'Seekers win':'Draw'

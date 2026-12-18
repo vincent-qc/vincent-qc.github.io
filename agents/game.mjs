@@ -8,7 +8,7 @@ export function rng(seed){
 export const prep=12, ticks=72, dt=1/6
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export function layout(seed,legacy=false){
-  const margin=legacy?.7:1.05
+  const margin=legacy ? .7 : 1.05
   const random=rng(seed), w=create(), placed=[...north]
   // Keep the arena's existing meshes, rotating their collision boxes with them.
   for(const [i,p] of w.pieces.entries()){
@@ -34,7 +34,7 @@ export function layout(seed,legacy=false){
     placed.push({...a,w:legacy?1.6:3.4,d:legacy?1.6:3.4})
   }
   w.legacy=legacy
-  w.clearance=legacy?.46:1.02
+  w.clearance=legacy ? .46 : 1.02
   w.tick=0;w.hidden=0
   return w
 }
@@ -49,6 +49,7 @@ function blocked(a,b,p){
   return a.y+(b.y-a.y)*t+1.05<height
 }
 export function sees(w,a,b){
+  if(!w.legacy&&distance(a,b)>8.5)return false
   for(const p of north)if(blocked(a,b,p))return false
   for(const p of w.pieces)if(!p.stair&&blocked(a,b,p))return false
   return true
@@ -63,7 +64,7 @@ function decide(w,a,weights){
   const p=nearby(w,a)
   const canGrab=p&&!p.fixed&&!p.lock&&!p.held&&a.y===0
   const tmp={...a}
-  let best=-Infinity,choice
+  let best=-Infinity,choice,escape,bestEscape=-Infinity
   // Score one-step counterfactuals with the actual browser collision routine.
   for(let carry=0;carry<=(canGrab?1:0);carry++){
     if(carry&&act(w,a,'grab',p)!=='Holding')break
@@ -87,17 +88,24 @@ function decide(w,a,weights){
         weights[7]*Math.hypot(x,z)+weights[8]*carry+
         weights[9]*Math.min(3,cover)+weights[10]*Math.min(3,stair)+weights[11]*(!dx&&!dz)+(ctx?forecast(w,a,ctx,weights,x,z,sees):0)
       if(score>best){best=score;choice={dx:dx*speed,dz:dz*speed,p:carry?p:null}}
+      // If the last decision stalled, favor a clear route. One stationary
+      // tick still lets an actor brake before changing direction.
+      if(!w.legacy&&tmp.speed<.3&&x*x+z*z>speed*speed*.6&&score>bestEscape){
+        bestEscape=score
+        escape={dx:dx*speed,dz:dz*speed,p:carry?p:null}
+      }
       if(carry){p.x=px;p.z=pz}
       Object.assign(a,tmp)
       if(carry)a.held=p
     }
     if(carry)act(w,a,'grab')
   }
-  return choice
+  if(h&&!sees(w,a,b)&&!sees(w,a,c))return choice
+  return escape??choice
 }
 export function step(w,blue,orange){
   for(const a of w.actors){a.x0=a.x;a.z0=a.z}
-  let reversals=0
+  let reversals=0,pace=0
   for(const a of w.actors){
     if(a.id>=2&&w.tick<prep)continue
     const {dx,dz,p}=decide(w,a,a.id<2?blue:orange)
@@ -105,6 +113,7 @@ export function step(w,blue,orange){
     if(p)act(w,a,'grab',p)
     move(w,a,dx,dz,dt)
     if((a.mx||0)*(a.x-x)+(a.mz||0)*(a.z-z)<-1)reversals+=a.id<2?1:-1
+    pace+=(a.id<2?1:-1)*a.speed/speeds[Number(a.id>=2)]
     a.mx=(a.x-x)/dt;a.mz=(a.z-z)/dt
     if(a.held)act(w,a,'grab')
   }
@@ -121,7 +130,7 @@ export function step(w,blue,orange){
   }
   w.visible=visible
   w.hidden+=2-visible
-  if(!w.legacy)return 1-visible/2-.04*reversals
+  if(!w.legacy)return 1-visible/2-.045*reversals+.045*pace
   return .8*(1-visible/2)+.2*(1-proximity/2)
 }
 export function play(seed,blue,orange){

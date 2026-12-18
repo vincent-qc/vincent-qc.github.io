@@ -14,7 +14,7 @@ test('random layouts respect bounds and obstacles',()=>{
   }
 })
 test('hedges block vision at ground level',()=>{
-  const w={pieces:[{x:0,z:0,w:3,d:.8}]}
+  const w={legacy:false,pieces:[{x:0,z:0,w:3,d:.8}]}
   const a={x:0,z:3,y:0}, b={x:0,z:-3,y:0}
   assert.equal(sees(w,a,b),false)
   a.y=1.8
@@ -53,4 +53,26 @@ test('dragons keep clearance throughout interpolated movement',()=>{
       }
     }
   }
+})
+test('sight alone determines the score, without contact',()=>{
+  const w=layout(19)
+  w.pieces=[]
+  w.actors.forEach((a,i)=>{
+    a.x=i%2?4:-4;a.z=i<2?-4:4
+    a.speed=1
+  })
+  const stay=features.map(name=>Number(name==='stay'))
+  w.tick=prep
+  step(w,stay,stay)
+  assert.equal(w.visible,2)
+  assert.equal(w.hidden,0)
+  w.pieces.push({x:0,z:0,w:18,d:.8,fixed:true})
+  step(w,stay,stay)
+  assert.equal(w.visible,0)
+  assert.equal(w.hidden,2)
+})
+test('live sight has a range limit even without obstacles',()=>{
+  const a={x:0,y:0,z:0}
+  assert.equal(sees({pieces:[]},a,{...a,x:8.5}),true)
+  assert.equal(sees({pieces:[]},a,{...a,x:8.51}),false)
 })

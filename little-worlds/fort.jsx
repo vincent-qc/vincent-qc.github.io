@@ -28,7 +28,7 @@ function Arena(){
   const hall=useRef(),root=useRef(),loop=useRef()
   const {camera,gl,invalidate,size}=useThree()
   const asset=useLoader(GLTFLoader,'body.glb').scene.getObjectByName('Dragon')
-  useFrame((_,dt)=>loop.current?.frame(Math.min(.05,dt)))
+  useFrame((_,dt)=>loop.current?.frame(dt))
   useLayoutEffect(()=>{
     camera.zoom=Math.min(size.width/31.8,size.height/25.6)
     camera.updateProjectionMatrix()
@@ -141,7 +141,8 @@ function Arena(){
         move(world,a,(x*c+z*s)*step,(z*c-x*s)*step,dt)
       })
     }
-    function frame(dt){
+    function frame(delta){
+      const dt=Math.min(live&&!legacy ? .125 : .05,delta)
       controls.update()
       if(!paused){
         time+=dt
@@ -178,7 +179,9 @@ function Arena(){
         d.root.position.set(a.x,y,a.z)
         d.heading=a.heading
         d.caught=!manual&&time>=23.2&&!d.seeker
-        d.pose(time,elapsed,a.speed,!manual&&time>=23.2&&d.seeker,!manual&&time<(live?2:12.5)&&d.seeker,!live&&!manual&&!d.seeker&&time>=12.3&&time<21)
+        // Cap the running cadence instead of cycling the paws five times per second.
+        const gait=live&&!legacy?Math.min(a.speed,3.65):a.speed
+        d.pose(time,elapsed,gait,!manual&&time>=23.2&&d.seeker,!manual&&time<(live?2:12.5)&&d.seeker,!live&&!manual&&!d.seeker&&time>=12.3&&time<21)
         if(climbing){
           const tilt=.38*Math.cos(a.heading-climbing.angle*Math.PI/2)
           d.back.rotation.x+=tilt
