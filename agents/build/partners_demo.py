@@ -7,7 +7,7 @@ d=torch.load(ROOT/'league-runs'/folder/'preview.pt',weights_only=True)
 stage=d.get('stage',0)
 if '--full' in sys.argv:stage=7
 trios=d.get('trios',False)
-h,s=Hiders(trios),Partners(trios)
+h,s=Hiders(trios),Partners(trios,bearings=d.get("bearings",False))
 h.load_state_dict(d['h'])
 s.load_state_dict(d['s'])
 pressure=d.get('pressure',False)

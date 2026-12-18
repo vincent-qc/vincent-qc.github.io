@@ -17,20 +17,35 @@ class Hiders(Direct):
         return super().forward(x[...,:149]+residual,state,a)
 
 class Partners(Memory):
-    def __init__(self,trios=False):
+    def __init__(self,trios=False,bearings=False):
         super().__init__(False)
+        self.bearing=nn.Linear(12,16,bias=False) if bearings else None
+        if bearings:nn.init.zeros_(self.bearing.weight)
         self.extra=nn.Linear(52 if trios else 26,16,bias=False)
         nn.init.zeros_(self.extra.weight)
     def forward(self,x,h=None,step=False):
-        return super().forward(x[...,:16]+self.extra(x[...,16:]),h,step)
+        if self.bearing is None:
+            return super().forward(x[...,:16]+self.extra(x[...,16:]),h,step)
+        return super().forward(x[...,:16]+self.extra(x[...,16:-12])+self.bearing(x[...,-12:]),h,step)
 
-def shared(data,present):
+def directions(data,own,present):
+    # Both actors' positions are in the same /10 units. Only transmit angles.
+    targets=torch.stack([data[:,20:22],data[:,169:171]],1)
+    delta=targets[:,None]-own[:,:,None,:2]
+    yaw=torch.atan2(own[:,:,14],own[:,:,15])
+    angle=torch.atan2(delta[...,0],delta[...,1])-yaw[:,:,None]
+    angle+=(torch.rand_like(angle)*2-1)*(torch.pi/36)
+    return torch.stack((angle.sin(),angle.cos()),-1).flatten(2)*present[:,:,None]
+
+def shared(data,present,bearings=False):
     # Give each active seat its own observation first, followed by all
     # other active seats in index order. Missing channels are zeroed.
     count=present.size(1)
     own=torch.stack([data[:,i:i+16] for i in [4,318,339][:count]],1)
     prev=data[:,[334,335,355][:count]]
     parts=[own]
+    if bearings:angles=directions(data,own,present)
+    channels=[]
     for j in range(count-1):
         ids=[j+int(j>=i) for i in range(count)]
         peer=own[:,ids]
@@ -38,6 +53,8 @@ def shared(data,present):
         action=(prev[:,ids,None]==torch.arange(7)).float()
         mask=present[:,ids,None].float()
         parts.append(torch.cat((peer,rel,action,mask),-1)*mask)
+        if bearings:channels.append(angles[:,ids])
+    if bearings:parts.extend([angles,*channels])
     return torch.cat(parts,-1).reshape(N*count,-1)
 
 def widen(t,cols):
@@ -80,7 +97,7 @@ def play(pool,seed,h,s,old=None,pressure=False,trios=False,territory=False,stage
         cmd[:,:3]=cmd[:,:3].tanh()
         modes=None
         if tick>=prep and tick%2==0:
-            row,ss=sample(s,shared(data,present),ss)
+            row,ss=sample(s,shared(data,present,s.bearing is not None),ss)
             ids=row[1].reshape(N,count).clone()
             if old is not None:
                 other,os=sample(old,data[~duo,4:20],os)
