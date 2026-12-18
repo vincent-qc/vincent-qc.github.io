@@ -161,22 +161,7 @@ function staircase(g){
     for(const side of [-1,1])lowBox(g,'#397f74',side*1.245,h-.11,z,.108,.22,.6)
   }
 }
-function lockIcon(team){
-  const c=document.createElement('canvas')
-  c.width=c.height=96
-  const ctx=c.getContext('2d')
-  ctx.fillStyle=team==='blue'?'#296691':'#ce5232'
-  ctx.strokeStyle='#fff';ctx.lineWidth=5
-  ctx.beginPath();ctx.arc(48,48,44,0,2*Math.PI);ctx.fill();ctx.stroke()
-  ctx.beginPath();ctx.arc(48,42,13,Math.PI,0);ctx.lineWidth=7;ctx.stroke()
-  ctx.fillStyle='white';ctx.beginPath();ctx.roundRect(28,41,40,31,5);ctx.fill()
-  ctx.clearRect(45,51,6,12)
-  const map=new T.CanvasTexture(c)
-  map.colorSpace=T.SRGBColorSpace
-  return new T.SpriteMaterial({map,transparent:true,depthWrite:false})
-}
 export function furniture(parent,pieces){
-  const locks={blue:lockIcon('blue'),orange:lockIcon('orange')}
   return pieces.map(p=>{
     const root=group(parent)
     const shape=group(root)
@@ -186,10 +171,6 @@ export function furniture(parent,pieces){
       if(p.d>p.w)shape.rotation.y=Math.PI/2
     }
     batch(root)
-    const icon=new T.Sprite(locks.blue)
-    icon.position.set(0,height+.56,p.stair?-1.56:0)
-    icon.scale.setScalar(.92)
-    root.add(icon)
-    return {root,icon,locks}
+    return root
   })
 }

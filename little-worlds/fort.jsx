@@ -245,14 +245,12 @@ function Arena({weights}){
       const title=live||(preview&&!manual)?summary:manual?(time<until?message:(who.team==='blue'?'Hider ':'Seeker ')+(1+selected%2)+(who.held?' · Holding '+(who.held.stair?'stairs':'hedge'):'')):beats.findLast(([at])=>time>=at)[1]
       if($('#status').textContent!==title)$('#status').textContent=title
       world.pieces.forEach((p,i)=>{
-        const {root,icon,locks}=objects[i]
+        const root=objects[i]
         if(building)root.children[0].scale.x=p.width/5
         const yaw=p.yaw??p.angle*Math.PI/2
         if(root.position.x!==p.x||root.position.z!==p.z||root.rotation.y!==yaw)gl.shadowMap.needsUpdate=true
         root.position.set(p.x,0,p.z)
         root.rotation.y=yaw
-        icon.visible=!!p.lock
-        if(p.lock)icon.material=locks[p.lock]
         root.children[0].material.emissive.setHex(p.held?0x463312:0)
       })
       cursor.visible=manual
