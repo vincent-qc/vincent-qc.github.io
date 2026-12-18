@@ -1,3 +1,4 @@
+import {layouts} from '../agents/build/layouts.mjs'
 import {builderRound} from '../agents/build/policy.mjs'
 import {openRound} from '../agents/recurrent/open-replay.mjs'
 import {neuralRound} from '../agents/recurrent/replay.mjs'
@@ -31,10 +32,14 @@ function shade(parent,w,d){
 const query=new URLSearchParams(location.search)
 const liveScale=.98
 const building=query.has('build')
+const modes=['mixed','ring','scatter','rows','hall','clusters','lanes']
+const layoutName=query.get('layout')||(query.has('scatter')?'scatter':'ring')
+const mode=modes.includes(layoutName)?layoutName:'ring'
+const stageFor=seed=>mode==='mixed'?6+Math.abs(Math.floor(seed))%5:4+modes.indexOf(mode)
 const trained=building||query.has('agents')&&!query.has('first')&&!query.has('linear')
 const openPolicy=trained&&query.has('open')&&!query.has('previous')
 function LearnedArena(){
-  const file=building?'builder.json':openPolicy?(query.has('scratch')?'open.bin':'bootstrap.bin'):'actors.bin'
+  const file=building?(mode==='ring'?'builder.json':'mixed.json'):openPolicy?(query.has('scratch')?'open.bin':'bootstrap.bin'):'actors.bin'
   const weights=useLoader(T.FileLoader,file,loader=>loader.setResponseType('arraybuffer'))
   return <Arena weights={building?JSON.parse(new TextDecoder().decode(weights)):weights}/>
 }
@@ -90,7 +95,7 @@ function Arena({weights}){
     }
     const legacy=live&&params.has('first')
     let seed=Number(params.get(building?'build':'agents'))||Math.floor(Math.random()*1000000)
-    const newRound=()=>building?builderRound(seed,weights,params.has('scatter')?6:5):openPolicy?openRound(seed,weights):trained?neuralRound(seed,weights,params.has('open')):round(seed,legacy)
+    const newRound=()=>building?builderRound(seed,weights,stageFor(seed)):openPolicy?openRound(seed,weights):trained?neuralRound(seed,weights,params.has('open')):round(seed,legacy)
     let match=live?newRound():null,summary='Live · Hiders preparing'
     if(trained){
       $('#help').textContent='Recurrent PPO · 2 vs 2'
@@ -100,8 +105,13 @@ function Arena({weights}){
     if(building){
       $('#help').textContent='2 hiders · 1 seeker · search at 3×'
       $('#scene').setAttribute('aria-label','Two blue dragons building cover with five hedges against one orange seeker')
-      $('#joins').textContent=params.has('scatter')?'Ring start':'Scattered start'
-      $('#joins').href=params.has('scatter')?'?build':'?build&scatter'
+      const picker=document.createElement('select')
+      picker.id='layout'
+      picker.setAttribute('aria-label','Hedge layout')
+      for(const [i,name] of modes.entries())picker.add(new Option(i?layouts[i+4]:'Mixed layouts',name))
+      picker.value=mode
+      picker.onchange=()=>{location.search='?build='+seed+'&layout='+picker.value}
+      $('#joins').replaceWith(picker)
       $('#physics').href='?agents&open'
       $('#physics').textContent='Open play'
     }

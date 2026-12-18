@@ -12,7 +12,7 @@ main{height:100svh;display:flex;flex-direction:column;padding:2vh 3vw}
 header,footer,nav,aside{display:flex;align-items:center;justify-content:space-between;gap:12px}
 h1{margin:0;font-size:clamp(29px,4vw,46px);letter-spacing:-.052em;font-weight:400}
 i{color:#488068}
-button{font:inherit;color:inherit;border:1px solid #d5ded8;background:#fff;padding:8px 17px;border-radius:26px;cursor:pointer}
+select,button{font:inherit;color:inherit;border:1px solid #d5ded8;background:#fff;padding:8px 17px;border-radius:26px;cursor:pointer}
 button:hover{background:#eef4ea}
 #scene{flex:1;min-height:0;touch-action:none;cursor:grab}
 #scene:active{cursor:grabbing}
@@ -33,7 +33,7 @@ aside button{padding:6px 12px;touch-action:none}
 <div id="scene" aria-label="Floating campus island with four dragons, movable hedge walls and wooden stairs"></div>
 <aside hidden><button data-key="Tab">Switch dragon</button><button data-key="ArrowLeft">←</button><button data-key="ArrowUp">↑</button><button data-key="ArrowDown">↓</button><button data-key="ArrowRight">→</button><button data-key="e">Grab / drop</button><button data-key="l">Lock / unlock</button><button data-key="q">↶</button><button data-key="r">↷</button></aside>
 <footer><div id="legend"><span><b></b>Hiders</span><span><b class="orange"></b>Seekers</span></div>
-<span id="help">Drag to rotate · Scroll to zoom</span><nav><a id="joins" href="?build">Base building</a><a id="physics" href="?physics">Physics</a><a id="agents" href="?agents">Live agents</a><a href="gallery.html">Earlier arenas</a></nav></footer>
+<span id="help">Drag to rotate · Scroll to zoom</span><nav><a id="joins" href="?build&layout=mixed">Base building</a><a id="physics" href="?physics">Physics</a><a id="agents" href="?agents">Live agents</a><a href="gallery.html">Earlier arenas</a></nav></footer>
 </main>
 <script src="fort.js"></script>
 </html>

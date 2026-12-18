@@ -4,7 +4,7 @@ import {layout,flood,clearance,match} from './arena.mjs'
 import {local} from '../../little-worlds/physics.mjs'
 import {north} from '../../little-worlds/fort.mjs'
 import {readFileSync} from 'node:fs'
-import {builderRound} from './policy.mjs'
+import {builderRound,policy} from './policy.mjs'
 const weights=JSON.parse(readFileSync(new URL('./builder.json',import.meta.url)))
 
 test('five random length hedges have identical thickness, clear starts and no stairs',()=>{
@@ -58,4 +58,18 @@ test('the demo policy builds from five loose hedges on seed 700000',()=>{
   round.sample(10)
   assert.equal(round.view.pieces.filter(p=>p.lock).length,5)
   assert.equal(flood(round.view,.2).closed,true)
+})
+
+test('mixed policy can close a hall approach but sightlines remain',()=>{
+  const mixed=JSON.parse(readFileSync(new URL('./mixed.json',import.meta.url)))
+  const g=match(880005,8),act=policy(mixed)
+  assert.equal(flood(g.w,.2,false).closed,false)
+  for(let t=0;t<100;t++){
+    if(t%20===0)g.choose([0,1].map(i=>act(g.observe(i))))
+    g.step()
+  }
+  const paths=flood(g.w,.2)
+  assert.equal(paths.closed,true)
+  const leak=g.exposure(paths)
+  assert.ok(leak>0&&leak<.25)
 })
