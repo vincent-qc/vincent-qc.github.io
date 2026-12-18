@@ -14,7 +14,18 @@ const teamDim=vision?scanDim:relative?relativeDim:lockDim,wait=vision?7*scanComm
 let games,controller,samples,level=5,stop=decisionEnd
 const stride=7*teamDim+1+(vision?4*rays:0)
 for await(const line of createInterface({input:process.stdin})){
-  const {reset,first,second,lesson,horizon,motor,std}=JSON.parse(line)
+  const {reset,first,second,lesson,horizon,motor,std,duel,chase}=JSON.parse(line)
+  if(chase){
+    const reply=new Float32Array(games.length*18)
+    games.forEach((g,i)=>{
+      const before=g.found
+      g.hunt.choose(chase[i])
+      for(let j=0;j<30&&g.found<2;j++)g.step()
+      reply.set([g.found-before,g.found,...g.hunt.observe()],18*i)
+    })
+    process.stdout.write(Buffer.from(reply.buffer))
+    continue
+  }
   if(reset){
     level=lesson??5
     stop=horizon??decisionEnd
@@ -47,6 +58,11 @@ for await(const line of createInterface({input:process.stdin})){
           return
         }
         data[k]+=g.build([wait,wait],1.35)
+        if(duel){
+          data.set(g.hunt.observe(),k+1)
+          data[k+17]=Number(g.closed)
+          return
+        }
         while(g.t<g.end&&g.found<2){
           g.hunt.choose(seek(g.hunt.observe()))
           for(let j=0;j<30;j++)g.step()

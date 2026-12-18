@@ -108,3 +108,36 @@ export function lessonLayout(w,center,seed,level){
       w:width,width,depth:.95,d:.95,yaw,angle:0,lightweight:true,held:null,stair:false,lock:loose?null:'blue'}
   })
 }
+
+// Fit the requested face to a real corner, then try to bridge the two
+// nearest tips. Only the destination changes, never the physical pose.
+export function endpointGoal(w,p,goal){
+  if(!goal)return null
+  const anchors=[...w.stones,...w.pieces.filter(q=>q.lock&&q!==p)]
+  const tips=[]
+  for(const q of anchors)for(const s of [-1,1]){
+    const end=point(q,s*(q.width/2-.475),0)
+    if(dist(end,goal)>p.width/2+2)continue
+    const parallel=Math.abs(Math.cos(q.yaw-goal.yaw))>.7
+    tips.push({q,...point(q,s*(q.width/2-(parallel?0:.475)),0),parallel})
+  }
+  let best=goal,cost=Infinity
+  for(const tip of tips)for(const s of [-1,1]){
+    const reach=p.width/2+(tip.parallel?-.13:.34)
+    const offer=(yaw,xy)=>{
+      const delta=dist(xy,goal)
+      if(delta>1.78||anchors.some(q=>local(q,xy).gap<.65))return
+      const ends=[-1,1].map(k=>point({...xy,yaw},k*p.width/2,0))
+      const gaps=ends.map(e=>Math.min(1.6,...anchors.map(q=>local(q,e).gap)))
+      const score=.45*delta+.12*dist(p,xy)+gaps[0]+gaps[1]+Math.abs(yawError(goal.yaw,yaw))
+      if(score<cost){cost=score;best={...goal,...xy,yaw}}
+    }
+    offer(goal.yaw,point({...tip,yaw:goal.yaw},s*reach,0))
+    for(const b of tips)if(b.q!==tip.q){
+      const yaw=Math.atan2(tip.z-b.z,b.x-tip.x)
+      if(Math.abs(yawError(goal.yaw,yaw))>.38||Math.abs(dist(tip,b)-reach-p.width/2-(b.parallel?-.13:.34))>.55)continue
+      offer(yaw,point({...tip,yaw},reach,0))
+    }
+  }
+  return best
+}

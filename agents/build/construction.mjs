@@ -1,6 +1,6 @@
 import {scan,scanCommands} from './lidar.mjs'
 import {motorCommand,motorView} from './motor.mjs'
-import {targets} from './relative.mjs'
+import {targets,endpointGoal} from './relative.mjs'
 import {local} from '../../little-worlds/physics.mjs'
 import {yawError} from './placement.mjs'
 
@@ -13,6 +13,7 @@ export function construction(w,center,engine,relative=false,controller=null,visi
   function view(i){
     return views[i]??=scan(w,w.actors[i],center)
   }
+  const fit=(p,g)=>controller?.precision?endpointGoal(w,p,g):g
   function choices(p){
     if(!cache.has(p))cache.set(p,targets(w,center,p,slots))
     return cache.get(p)
@@ -33,7 +34,7 @@ export function construction(w,center,engine,relative=false,controller=null,visi
     if(!p||p.held||p.lock&&p.lock!==w.actors[i].team)return null
     if(!!p.lock!==(action===1))return null
     if(action>=9){
-      const goal=view(i).goals[action-9]
+      const goal=fit(p,view(i).goals[action-9])
       return goal?{p,action,goal}:null
     }
     if(action>=6){
@@ -61,7 +62,7 @@ export function construction(w,center,engine,relative=false,controller=null,visi
         ...goals.map(g=>g?Math.abs(yawError(g.yaw,p.yaw)):0))
     }
     if(vision){
-      const goals=view(i).goals
+      const goals=view(i).goals.map(g=>fit(p,g))
       row.push(...goals.map(g=>+(!!g&&valid&&!p.lock&&g.slot!==peer?.goal.slot)))
       for(const g of goals)row.push(...(g?[g.ray,g.width,error(p,g)/10]:[0,0,0]))
     }

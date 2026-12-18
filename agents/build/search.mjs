@@ -3,14 +3,27 @@ import {visible} from '../recurrent/env.mjs'
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export function search(w,engine,motor,steer){
   const a=w.actors[2],r=w.ramps?.[0]
-  const active=()=>w.actors.slice(0,2).filter(b=>!b.found).sort((b,c)=>distance(a,b)-distance(a,c))
-  let mode=0,waypoint=null,goal=null,cross=null
+  let mode=0,waypoint=null,goal=null,cross=null,heading=a.heading,look=null
+  let memory=null,ttl=0,visit=0
+  const rays=Array.from({length:64},(_,i)=>Math.PI/3*(2*i/63-1))
+  // Intersect the fan with each target's torso, then test the sampled
+  // point against the same height-aware wall geometry as the arena.
+  function seen(b){
+    const dx=b.x-a.x,dz=b.z-a.z,d=distance(a,b)
+    if(d>8.5)return false
+    const turn=Math.atan2(dx,dz)-a.heading
+    const angle=Math.atan2(Math.sin(turn),Math.cos(turn))
+    if(Math.abs(angle)>Math.PI/3)return false
+    return rays.some(ray=>{
+      if(Math.abs(angle-ray)>.5/d)return false
+      const theta=a.heading+ray
+      return visible(w,a,{x:a.x+d*Math.sin(theta),z:a.z+d*Math.cos(theta),y:b.y})
+    })
+  }
   function observe(){
-    const [first,second]=active()
     const obs=[a.x/10,a.z/10,a.y/2]
-    for(const b of [first,second])obs.push(...(b?[(b.x-a.x)/20,(b.z-a.z)/20,distance(a,b)/20,1]:[0,0,0,0]))
-    return [...obs,r?(r.x-a.x)/20:0,r?(r.z-a.z)/20:0,+!!a.held,
-      ...[-1,1].map(sign=>+w.pieces.some(p=>p.lock&&local(p,{x:a.x+sign*2,z:a.z-1}).gap<1.25))]
+    for(const b of [memory,goal])obs.push(...(b?[(b.x-a.x)/20,(b.z-a.z)/20,distance(a,b)/20,1]:[0,0,0,0]))
+    return [...obs,r?(r.x-a.x)/20:0,r?(r.z-a.z)/20:0,+!!a.held,Math.sin(a.heading),Math.cos(a.heading)]
   }
   function choose(id){
     mode=id
@@ -38,59 +51,51 @@ export function search(w,engine,motor,steer){
     if(Math.abs(error)>.08)cmd.turn=Math.sign(error)
     return cmd
   }
-  // Once a dragon is down, try reachable viewpoints around its teammate.
-  // A failed approach is temporarily excluded to break repeated dead ends.
-  let last=null,avoid=null,until=0
-  function viewpoint(f,target,t){
-    if(!last||t-last.t>=20){
-      if(last&&distance(last,a)<1.3&&goal){
-        avoid=goal
-        until=t+45
-      }
-      last={x:a.x,z:a.z,t}
-    }
-    let best=Infinity,point=null
-    for(let i=0;i<16;i++){
-      const theta=i*Math.PI/8
-      for(const r of [3.6,6.4]){
-        const q={x:target.x+r*Math.sin(theta),z:target.z+r*Math.cos(theta),y:0}
-        if(Math.max(Math.abs(q.x),Math.abs(q.z))>9.7||!f.accessible(q))continue
-        if(avoid&&t<until&&distance(q,avoid)<3)continue
-        const cost=f.cost(q)+(mode?1-Math.cos(theta-mode*Math.PI/2):0)
-        if(cost<best&&visible(w,q,target)){point=q;best=cost}
-      }
-    }
-    return point
-  }
+  // Patrol public map landmarks and recently spotted cover. Never route
+  // toward an unseen actor or call the flood map's hidden-target fallback.
   function move(t,paths){
-    const [target,second]=active()
-    if(!target)return {}
+    if(ttl>0&&!--ttl)memory=null
+    const points=[{x:0,z:-5},{x:-7,z:-5},{x:7,z:-5},{x:7,z:5},{x:-7,z:5}]
+    const cover=w.pieces.filter(p=>p.lock)
+    const focus=memory??(cover.length?cover[Math.floor(visit/2)%cover.length]:points[visit%points.length])
     if(cross&&cross.ticks-->0){
       if(cross.foot&&distance(a,cross.foot)<.36)cross.foot=null
       return motor(a,cross.foot??cross.end,4.6)
     }
     if(mode===5){
-      const input=ramp(target)
+      const input=ramp(focus)
       if(input)return input
     }
     if(t%5===0||!waypoint){
       const f=paths()
-      goal=second?null:viewpoint(f,target,t)
-      if(!goal&&mode>=1&&mode<=4){
-        const angle=mode*Math.PI/2
-        goal={x:target.x+Math.cos(angle)*4.8,z:target.z+Math.sin(angle)*4.8}
-        if(Math.max(Math.abs(goal.x),Math.abs(goal.z))>9.8||!f.accessible(goal)||distance(a,goal)<1)goal=null
+      if(!goal||distance(a,goal)<1.6||t%35===0||!f.accessible(goal)){
+        goal=null
+        for(let k=0;k<16;k++){
+          const angle=(visit*3+k+mode)*Math.PI/4
+          const q={x:focus.x+4.3*Math.sin(angle),z:focus.z+4.3*Math.cos(angle)}
+          if(Math.max(Math.abs(q.x),Math.abs(q.z))<9.6&&distance(a,q)>2&&f.accessible(q)){goal=q;break}
+        }
+        visit++
       }
-      waypoint=f.waypoint(goal)??f.waypoint()
+      waypoint=goal?f.waypoint(goal):null
     }
-    return steer(waypoint)
+    const cmd=waypoint?steer(waypoint,true):{}
+    const gaze=distance(a,focus)<7?focus:waypoint??focus
+    const aim=Math.atan2(gaze.x-a.x,gaze.z-a.z)+(mode===1?-.85:mode===2 ? .85:.55*Math.sin(t*.18))
+    look=heading+Math.max(-.28,Math.min(.28,Math.atan2(Math.sin(aim-heading),Math.cos(aim-heading))))
+    return cmd
   }
   function detect(){
-    const b=active().find(b=>visible(w,a,b))
-    if(!b)return false
+    if(look!==null){a.heading=look;look=null}
+    heading=a.heading
+    const hits=w.actors.slice(0,2).filter(b=>!b.found&&seen(b)).sort((b,c)=>distance(a,b)-distance(a,c))
+    if(!hits.length)return false
+    const b=hits[0]
+    memory={x:b.x,z:b.z}
+    ttl=40
     engine.freeze(b)
     choose(0)
-    cross=null
+    goal=cross=null
     return true
   }
   return {move,detect,observe,choose}

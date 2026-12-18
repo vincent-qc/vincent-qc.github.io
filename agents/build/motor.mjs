@@ -37,5 +37,5 @@ export function loadMotor(weights){
     const bias=Float32Array.from(weights[i+'.bias'])
     return x=>affine(matrix,bias,x).map(Math.tanh)
   })
-  return x=>layers.reduce((y,f)=>f(y),x)
+  return Object.assign(x=>layers.reduce((y,f)=>f(y),x),{precision:!!weights.precision})
 }

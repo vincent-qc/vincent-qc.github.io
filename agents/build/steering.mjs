@@ -13,8 +13,8 @@ export function steering(w,center){
   const obstacles=[...buildings,...(w.stones??[]),...w.pieces]
   if(w.fountain)obstacles.push(w.fountain)
   let vx=0,vz=0,target=null,angle=null,patrol=null
-  return function steer(waypoint){
-    const candidates=[left,right].filter(b=>!b.found&&visible(w,a,b))
+  return function steer(waypoint,blind=false){
+    const candidates=blind?[]:[left,right].filter(b=>!b.found&&visible(w,a,b))
     if(!candidates.includes(target))target=candidates.sort((b,c)=>distance(a,b)-distance(a,c))[0]
     if(!waypoint&&!target){
       if(angle===null)angle=Math.atan2(a.x-center.x,a.z-center.z)
@@ -32,7 +32,7 @@ export function steering(w,center){
       const q={x:a.x+x*1.1,z:a.z+z*1.1,y:0}
       let room=11-Math.max(Math.abs(q.x),Math.abs(q.z))
       for(const p of obstacles)if(p.lock||p.lock===undefined)room=Math.min(room,local(p,q).gap)
-      for(const b of [left,right])room=Math.min(room,distance(b,q)-1.15)
+      for(const b of [left,right])if(!blind||b.found)room=Math.min(room,distance(b,q)-1.15)
       const dot=speed>.15?(x*vx+z*vz)/speed:1
       const turn=(1-dot)*Math.min(1,speed/3)
       const progress=d-distance(q,goal)

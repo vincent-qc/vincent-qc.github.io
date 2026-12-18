@@ -59,6 +59,7 @@ export function policy(weights){
     return Math.floor(id/count)*Math.max(count,options)+id%count
   }
   act.logits=logits
+  act.refine=!!weights.refine
   act.count=Math.max(count,options)
   act.motor=loadMotor(weights.motor)
   act.learnLocks=encode?'vision':dim===relativeDim?'relative':dim===lockDim
@@ -87,7 +88,8 @@ export function planQuad(seed,act){
   const actors=act.alternate?[act,act.alternate]:[act]
   for(const actor of actors){
     const random=rng(seed^739603)
-    for(let i=0;i<4;i++){
+    const attempts=act.refine&&actor===act?8:4
+    for(let i=0;i<attempts;i++){
       const g=match(seed,11,actor.learnLocks,5,act.motor),candidate=[]
       while(g.t<g.prep){
         const actions=actor.team?teamActions(g,actor,i?random:null):[0,1].map(id=>actor(g.observe(id),i?random:null))
@@ -99,8 +101,14 @@ export function planQuad(seed,act){
       const paths=flood(g.w,.2)
       const angular=act.learnLocks==='vision'?
         (scan(g.w,g.w.actors[0],g.center).exposed+scan(g.w,g.w.actors[1],g.center).exposed)/2:0
-      const score=(act.team?3:1)*Number(paths.closed)+(act.team ? .42 : .16)*g.joins()
-        -2*g.exposure(paths)-(act.count>=9 ? .19*maxGap(g.w,g.center) : 0)-2.5*angular
+      const gap=act.count>=9?maxGap(g.w,g.center):0
+      const leak=g.exposure(paths)
+      // Extra connectivity should never outweigh a large opening.
+      const repair=act.refine
+        ? .23*g.topology()+.16*g.joins(true)+4*Number(paths.closed)-.53*gap-3*angular-2*leak
+        : act.motor?.precision ? .65*g.topology()+.4*g.joins(true)+3*Number(paths.closed) : 0
+      const score=repair+(act.team?3:1)*Number(paths.closed)+(act.team ? .42 : .16)*g.joins()
+        -2*leak-.19*gap-2.5*angular
       if(score>best){best=score;plan=candidate}
     }
   }

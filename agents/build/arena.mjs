@@ -234,10 +234,23 @@ export function match(seed,stage=6,learnLocks=false,level=5,controller=null){
     }
     return connected
   }
+  function topology(){
+    const parts=[...w.stones,...w.pieces.filter(p=>p.lock)]
+    const groups=parts.map((_,i)=>i)
+    let links=0
+    parts.forEach((p,i)=>{
+      for(let j=0;j<i;j++)if(groups[i]!==groups[j]&&clearance(p,parts[j])<=.015){
+        const old=groups[j]
+        for(let k=0;k<groups.length;k++)if(groups[k]===old)groups[k]=groups[i]
+        links++
+      }
+    })
+    return links
+  }
   const potential=()=>{
     const f=flood(w)
     const angular=vision?(tools.view(0).exposed+tools.view(1).exposed)/2:0
-    return -2.5*angular+(relative ? -.19*maxGap(w,center) : 0)+(f.closed?(tools?3:1):0)-2*exposure(f)+.38*joins()+(tools ? .36*joins(true) : 0)+f.length.reduce((s,d)=>s+Math.min(d,24)/96,0)
+    return (controller?.precision ? .75*topology()+.55*joins(true)+(f.closed?3:0):0)-2.5*angular+(relative ? -.19*maxGap(w,center) : 0)+(f.closed?(tools?3:1):0)-2*exposure(f)+.38*joins()+(tools ? .36*joins(true) : 0)+f.length.reduce((s,d)=>s+Math.min(d,24)/96,0)
   }
   const place=stage===11?gardenPlacements(center):placements(center,left,w.stones)
   const steer=steering(w,center)
@@ -377,5 +390,5 @@ export function match(seed,stage=6,learnLocks=false,level=5,controller=null){
     }
     return reward
   }
-  return Object.assign(state,{step,advance,center,intent,observe,choose,exposure,hunt,joins,build})
+  return Object.assign(state,{step,advance,center,intent,observe,choose,exposure,hunt,joins,topology,build})
 }

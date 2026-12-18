@@ -12,7 +12,7 @@ class VisionWorlds(TeamWorlds):
             req={k:v[i*n:(i+1)*n] if isinstance(v,list) else v for k,v in kw.items()}
             p.stdin.write((json.dumps(req)+'\n').encode())
             p.stdin.flush()
-        stride=1+7*69+512
+        stride=18 if "chase" in kw else 1+7*69+512
         buf=b''.join(p.stdout.read(stride*4*n) for p in self.ps)
         data=torch.from_numpy(np.frombuffer(buf,dtype=np.float32).copy()).view(N,stride)
         return data[:,1:],data[:,0]
@@ -50,22 +50,33 @@ class Vision(Builders):
         logits=torch.cat((scores.flatten(-2),self.wait(avg)),-1)
         return logits.reshape(*shape,92),self.value(avg).reshape(shape)
 
-def train(pool):
+def train(pool,precision=False):
     start=time.time()
     net=Vision()
-    prior=json.loads((ROOT/'drive.json').read_text())
+    prior=json.loads((ROOT/('vision.json' if precision else 'drive.json')).read_text())
+    if precision:
+        from quad_train import Seeker
+        seeker=Seeker()
+        seeker.load_state_dict({k[5:]:torch.tensor(v) for k,v in prior.items() if k.startswith('hunt.')},strict=False)
+        so=torch.optim.Adam(seeker.parameters(),lr=.002)
+        prior['motor']=dict(json.loads((ROOT/'snap-precision.json').read_text()),precision=True)
     net.load_state_dict({k:torch.tensor(v) for k,v in prior.items() if k in net.state_dict()},strict=False)
     # Keep the existing planner close to its initial policy during the exercises.
     new=list(net.scan.parameters())+list(net.context.parameters())+list(net.opening.parameters())
     old=[p for p in net.parameters() if all(p is not q for q in new)]
     batch=0
-    for level,epochs,steps in [(1,24,3),(2,24,4),(3,32,5),(4,40,7),(5,128,7)]:
+    stages=[(1,24,3),(2,24,4),(3,32,5),(4,40,7),(5,128,7)]
+    if precision:stages=[(1,24,3),(2,32,5),(3,64,7),(5,32,7)]
+    for level,epochs,steps in stages:
+        rate=[]
+        gate={1:.6,2:.4,3:.1,5:0}[level] if precision else 0
         opt=torch.optim.Adam([dict(params=old,lr=.00014 if level==5 else .000055),
                               dict(params=new,lr=.0015)])
         for j in range(epochs):
-            seed=4100000+batch*N
+            seed=(5500000 if precision else 4100000)+batch*N
             obs,_=pool.run(reset=list(range(seed,seed+N)),lesson=level,horizon=steps*20,motor=prior['motor'])
             history=[]
+            duel=precision and level==5
             with torch.no_grad():
                 for t in range(steps):
                     decisions=[]
@@ -77,12 +88,40 @@ def train(pool):
                         if not seat:
                             first=a.tolist()
                             obs,_=pool.run(first=first)
-                        else:obs,r=pool.run(first=first,second=a.tolist())
+                        else:obs,r=pool.run(first=first,second=a.tolist(),duel=duel)
                     if t%2:decisions.reverse()
                     pair=[torch.stack(z,dim=1) for z in zip(*decisions)]
-                    history.append((*pair,r[:,None].expand(-1,2),torch.ones_like(pair[-1])))
+                    history.append((*pair,r[:,None].expand(-1,2).clone(),torch.ones_like(pair[-1])))
+                if duel:
+                    sh=[]
+                    closed=obs[:,16].mean().item()
+                    eye=obs[:,:16]
+                    mask=torch.ones(N)
+                    for _ in range(10):
+                        logits,v=seeker(eye)
+                        dist=torch.distributions.Categorical(logits=logits)
+                        act=dist.sample()
+                        result,bonus=pool.run(chase=act.tolist())
+                        sh.append((eye,act,dist.log_prob(act),v,bonus+.03*result[:,0],mask))
+                        history[-1][-2].sub_((.34*bonus+.018*result[:,0])[:,None])
+                        eye=result[:,1:]
+                        mask=(result[:,0]<2).float()
+                else:closed=obs[:,0].mean().item()
+            if duel:update(seeker,so,sh,epochs=3)
             update(net,opt,history,epochs=3)
             batch+=1
+            rate.append(closed)
+            if precision:
+                if (j+1)%4==0:
+                    avg=sum(rate[-4:])/4
+                    print(level,j+1,batch*N,'success',avg,flush=True)
+                    if duel:
+                        out={**prior,**{k:v.tolist() for k,v in net.state_dict().items() if not k.startswith('value')}}
+                        out.update({'hunt.'+k:v.tolist() for k,v in seeker.state_dict().items() if not k.startswith('value')})
+                        (ROOT/f'snap-duel-{j+1}.json').write_text(json.dumps(out,separators=(',',':')))
+                    elif avg>=gate:break
+                    elif j+1==epochs:raise RuntimeError('builder gate missed')
+                continue
             if (j+1)%8==0:
                 print('stage',level,'batch',j+1,'rounds',batch*N,'gap',round(obs[:,1].mean().item(),3),
                       'closed',int(obs[:,0].sum()),'seconds',round(time.time()-start,1),flush=True)
@@ -92,5 +131,6 @@ def train(pool):
 
 if __name__=='__main__':
     pool=VisionWorlds()
-    try:train(pool)
+    import sys
+    try:train(pool,"--precision" in sys.argv)
     finally:pool.close()

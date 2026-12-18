@@ -64,7 +64,7 @@ test('teammate reservations mask relative commands and a carry still needs a loc
 test('the deployed replay follows the selected plan through seeker release',async()=>{
   const {policy,builderRound,planQuad}=await import('./policy.mjs')
   const {readFileSync}=await import('node:fs')
-  const weights=JSON.parse(readFileSync(new URL('./vision.json',import.meta.url)))
+  const weights=JSON.parse(readFileSync(new URL('./duel.json',import.meta.url)))
   const act=policy(weights)
   for(const seed of [3400005,3400016]){
     const g=match(seed,11,act.learnLocks,5,act.motor),plan=planQuad(seed,act)
