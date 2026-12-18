@@ -1,3 +1,4 @@
+import {targets} from './relative.mjs'
 import {local} from '../../little-worlds/physics.mjs'
 import {yawError} from './placement.mjs'
 
@@ -5,7 +6,12 @@ export const setup=150,decisionEnd=140,lockDim=44
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 // Commands 0 and 1 are explicit lock and unlock. Commands 2..5 carry to
 // the front, inner, back or outer side of the home garden respectively.
-export function construction(w,center,engine){
+export function construction(w,center,engine,relative=false){
+  const count=relative?9:6,cache=new Map()
+  function choices(p){
+    if(!cache.has(p))cache.set(p,targets(w,center,p,slots))
+    return cache.get(p)
+  }
   const sign=Math.sign(center.x)
   const slots=[
     {x:sign*5.35,z:-2.8,yaw:0},
@@ -18,9 +24,13 @@ export function construction(w,center,engine){
     return ![...w.stones,...w.pieces].some(q=>q!==p&&error(q,s)<1.38)
   }
   function proposal(i,id){
-    const p=w.pieces[Math.floor(id/6)],action=id%6
+    const p=w.pieces[Math.floor(id/count)],action=id%count
     if(!p||p.held||p.lock&&p.lock!==w.actors[i].team)return null
     if(!!p.lock!==(action===1))return null
+    if(action>=6){
+      const goal=choices(p)[action-6]
+      return goal?{p,action,goal}:null
+    }
     const goal=action<2?{x:p.x,z:p.z,yaw:p.yaw}:slots[action-2]
     if(action>=2&&!available(goal,p))return null
     return {p,action,goal}
@@ -31,10 +41,17 @@ export function construction(w,center,engine){
     const best=Math.min(...distances)
     const free=slots.map(s=>+(available(s,p)&&s.slot!==peer?.goal.slot))
     const valid=peer?.p!==p&&!p.held
-    return [gap/10,best/10,...distances.map(d=>d/10),
+    const row=[gap/10,best/10,...distances.map(d=>d/10),
       Number(best<.6),Number(gap<=1.45),
       +(valid&&!p.lock),+(valid&&p.lock===w.actors[i].team),
       ...free.map(v=>+(valid&&!p.lock&&v))]
+    if(relative){
+      const goals=valid&&!p.lock?choices(p):[null,null,null]
+      row.push(...goals.map(g=>+(!!g&&g.slot!==peer?.goal.slot)),
+        ...goals.map(g=>g?error(p,g)/10:0),
+        ...goals.map(g=>g?Math.abs(yawError(g.yaw,p.yaw)):0))
+    }
+    return row
   }
   function move(a,job,motor,last){
     const {p,goal,action}=job
@@ -57,14 +74,17 @@ export function construction(w,center,engine){
       engine.action(a,'grab',undefined,p)
     }
     if(!a.held)return {}
-    const turn=yawError(goal.yaw,p.yaw)
-    if(last||(dist(p,goal)<.23&&Math.abs(turn)<.11)){
+    const turn=yawError(goal.yaw,p.yaw),distance=dist(p,goal)
+    const precise=action>=6
+    const arrived=distance<(precise ? .095 : .23)&&Math.abs(turn)<(precise ? .055 : .11)
+    if(last||arrived){
       engine.release(a,undefined,false)
       return 'Released'
     }
-    const cmd=motor(a,{x:a.x+goal.x-p.x,z:a.z+goal.z-p.z},4.35)
-    if(Math.abs(turn)>.08)cmd.turn=Math.sign(turn)
+    const speed=precise?Math.min(4.35,distance*5):4.35
+    const cmd=motor(a,{x:a.x+goal.x-p.x,z:a.z+goal.z-p.z},speed)
+    if(Math.abs(turn)>(precise ? .04 : .08))cmd.turn=Math.sign(turn)
     return cmd
   }
-  return {proposal,features,move,slots}
+  return {proposal,features,move,slots,count,refresh:()=>cache.clear()}
 }

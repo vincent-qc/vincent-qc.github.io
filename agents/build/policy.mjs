@@ -1,3 +1,4 @@
+import {relativeDim,maxGap} from './relative.mjs'
 import {lockDim} from './construction.mjs'
 import {teamDim,priority,teamActions} from './team.mjs'
 import {rng} from '../game.mjs'
@@ -23,7 +24,7 @@ export function policy(weights){
       const context=e.map((_,j)=>rows.reduce((s,row,k)=>s+attention[k]*row[j]/sum,0))
       const y=fc([...e,...context]).map(Math.tanh)
       y.forEach((x,j)=>mean[j]+=x/rows.length)
-      if(dim===lockDim)scores.push(...head(y).map((score,j)=>obs[i*dim+38+j]?score:-Infinity))
+      if(dim===lockDim||dim===relativeDim)scores.push(...head(y).map((score,j)=>obs[i*dim+38+j]?score:-Infinity))
       else scores.push(...(obs[i*dim+10]?Array(count).fill(-Infinity):head(y)))
     })
     scores.push(wait(mean)[0])
@@ -34,10 +35,11 @@ export function policy(weights){
       let threshold=random()*masses.reduce((a,b)=>a+b)
       id=masses.findIndex(x=>(threshold-=x)<0)
     }
-    return Math.floor(id/count)*options+id%count
+    return Math.floor(id/count)*Math.max(count,options)+id%count
   }
-  act.learnLocks=dim===lockDim
-  act.team=dim===teamDim||act.learnLocks
+  act.learnLocks=dim===relativeDim?'relative':dim===lockDim
+  act.team=dim===teamDim||!!act.learnLocks
+  if(weights.alternate)act.alternate=policy(weights.alternate)
   return act
 }
 
@@ -57,19 +59,24 @@ export function pursuit(weights){
 
 // Compare only build-phase outcomes. No future pursuit is simulated.
 export function planQuad(seed,act){
-  const random=rng(seed^739603)
   let best=-Infinity,plan
-  for(let i=0;i<4;i++){
-    const g=match(seed,11,act.learnLocks),candidate=[]
-    while(g.t<g.prep){
-      const actions=act.team?teamActions(g,act,i?random:null):[0,1].map(id=>act(g.observe(id),i?random:null))
-      candidate.push(actions)
-      g.choose(actions,act.team?priority(g):0)
-      for(let j=0;j<period&&g.t<g.prep;j++)g.step()
+  const actors=act.alternate?[act,act.alternate]:[act]
+  for(const actor of actors){
+    const random=rng(seed^739603)
+    for(let i=0;i<4;i++){
+      const g=match(seed,11,actor.learnLocks),candidate=[]
+      while(g.t<g.prep){
+        const actions=actor.team?teamActions(g,actor,i?random:null):[0,1].map(id=>actor(g.observe(id),i?random:null))
+        // The older policy uses six commands per hedge, the new one nine.
+        candidate.push(actor===act?actions:actions.map(id=>Math.floor(id/6)*9+id%6))
+        g.choose(actions,actor.team?priority(g):0)
+        for(let j=0;j<period&&g.t<g.prep;j++)g.step()
+      }
+      const paths=flood(g.w,.2)
+      const score=(act.team?3:1)*Number(paths.closed)+(act.team ? .42 : .16)*g.joins()
+        -2*g.exposure(paths)-(act.learnLocks==='relative' ? .19*maxGap(g.w,g.center) : 0)
+      if(score>best){best=score;plan=candidate}
     }
-    const paths=flood(g.w,.2)
-    const score=(act.team?3:1)*Number(paths.closed)+(act.team ? .42 : .16)*g.joins()-2*g.exposure(paths)
-    if(score>best){best=score;plan=candidate}
   }
   return plan
 }

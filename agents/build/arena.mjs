@@ -1,3 +1,4 @@
+import {lessonLayout,maxGap} from './relative.mjs'
 import {construction,setup,decisionEnd} from './construction.mjs'
 import {search,shelter} from './search.mjs'
 import {quadLayout,basinRadius} from './quad.mjs'
@@ -181,11 +182,25 @@ export function flood(w,cell=.5,lockedOnly=true){
 }
 
 export const dim=16,options=6
-export function match(seed,stage=6,learnLocks=false){
+export function match(seed,stage=6,learnLocks=false,level=5){
   const prep=learnLocks?setup:100,end=prep+300
   const {w,center}=layout(seed,stage)
+  const relative=learnLocks==='relative'
+  if(relative&&level<5){
+    for(let retry=0;;retry++){
+      lessonLayout(w,center,seed+retry,level)
+      const rects=w.pieces.map(p=>{
+        const [width,depth]=core(p)
+        return {...p,width,depth}
+      })
+      if(rects.every(p=>w.actors.every(a=>local(p,a).gap>=1.15)&&
+        [...rects,...buildings].every(q=>p===q||clearance(p,q)>=0)&&
+        Math.abs(p.x)+extent(p,1,0)<10.81&&Math.abs(p.z)+extent(p,0,1)<10.81))break
+      if(retry===100)throw Error('No clear construction exercise')
+    }
+  }
   const engine=physics(w),[left,right,seeker]=w.actors
-  const tools=learnLocks?construction(w,center,engine):null
+  const tools=learnLocks?construction(w,center,engine,relative):null
   const blue=[left,right],task=[null,null]
   const state={w,tools,prep,end,unlocks:0,found:0,dir:0,t:0,hidden:0,closed:false,locks:0,moved:0}
   // Sample plausible viewing positions reachable from outside. Only locked
@@ -221,7 +236,7 @@ export function match(seed,stage=6,learnLocks=false){
   }
   const potential=()=>{
     const f=flood(w)
-    return (f.closed?(tools?3:1):0)-2*exposure(f)+.38*joins()+(tools ? .36*joins(true) : 0)+f.length.reduce((s,d)=>s+Math.min(d,24)/96,0)
+    return (relative ? -.19*maxGap(w,center) : 0)+(f.closed?(tools?3:1):0)-2*exposure(f)+.38*joins()+(tools ? .36*joins(true) : 0)+f.length.reduce((s,d)=>s+Math.min(d,24)/96,0)
   }
   const place=stage===11?gardenPlacements(center):placements(center,left,w.stones)
   const steer=steering(w,center)
@@ -281,6 +296,7 @@ export function match(seed,stage=6,learnLocks=false){
   function builder(a,i){
     const job=task[i]
     if(tools){
+      if(!job&&level<5)return motor(a,{x:center.x+(i ? .93:-.93),z:center.z+(i ? .74:-.74)},4.2)
       if(!job)return state.t>=decisionEnd?hide(a):motor(a,{x:center.x+(i?1.26:-1.26),z:center.z},4.2)
       const result=tools.move(a,job,motor,state.t%period===period-1)
       if(typeof result!=='string')return result
@@ -331,6 +347,7 @@ export function match(seed,stage=6,learnLocks=false){
       inputs[2]=hunt.move(state.t,()=>flood(w))
     }
     if(state.found<2)engine.step(.1,inputs)
+    if(relative)tools.refresh()
     state.t++
     if(state.t===prep)state.closed=flood(w).closed
     if(state.t>prep){

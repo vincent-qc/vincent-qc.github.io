@@ -6,7 +6,7 @@ export const priority=g=>Math.floor(g.t/period)%2
 export const busy=(g,i)=>g.t>=(g.tools?decisionEnd:80)||!!g.w.actors[i].held
 
 // The eight wall bits encode both axes in each quadrant, home garden first.
-export function teamView(g,i,peer=wait){
+export function teamView(g,i,peer=7*(g.tools?.count??options)){
   const {w,center}=g,a=w.actors[i],job=g.intent(1-i,peer),goal=job?.goal
   const walls=Array(8).fill(0)
   for(const p of w.stones)walls[(p.x*center.x<0?4:0)+(p.z>0?2:0)+Number(!!p.yaw)]=1
@@ -23,11 +23,12 @@ export function teamView(g,i,peer=wait){
 }
 
 export function teamActions(g,act,random){
-  const ids=[wait,wait],first=priority(g)
+  const count=g.tools?.count??options
+  const ids=[7*count,7*count],first=priority(g)
   for(const i of [first,1-first]){
     if(busy(g,i))continue
     const id=act(teamView(g,i,ids[1-i]),random)
-    if(id<g.w.pieces.length*options&&g.intent(i,id))ids[i]=id
+    if(id<g.w.pieces.length*count&&g.intent(i,id))ids[i]=id
   }
   return ids
 }

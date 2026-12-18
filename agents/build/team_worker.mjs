@@ -1,15 +1,22 @@
-import {lockDim as teamDim,decisionEnd} from './construction.mjs'
+import {relativeDim,maxGap} from './relative.mjs'
+import {lockDim,decisionEnd} from './construction.mjs'
 import {createInterface} from 'node:readline'
 import {readFileSync} from 'node:fs'
-import {match} from './arena.mjs'
+import {match,flood} from './arena.mjs'
 import {pursuit} from './policy.mjs'
-import {priority,teamView,wait} from './team.mjs'
+import {priority,teamView} from './team.mjs'
 const seek=pursuit(JSON.parse(readFileSync(new URL('./fountain.json',import.meta.url))))
-let games
+const relative=process.argv.includes('--relative')
+const teamDim=relative?relativeDim:lockDim,wait=relative?63:42
+let games,level=5,stop=decisionEnd
 const stride=7*teamDim+1
 for await(const line of createInterface({input:process.stdin})){
-  const {reset,first,second}=JSON.parse(line)
-  if(reset)games=reset.map(seed=>match(seed,11,true))
+  const {reset,first,second,lesson,horizon}=JSON.parse(line)
+  if(reset){
+    level=lesson??5
+    stop=horizon??decisionEnd
+    games=reset.map(seed=>match(seed,11,relative?'relative':true,level))
+  }
   const data=new Float32Array(games.length*stride)
   games.forEach((g,i)=>{
     const k=i*stride
@@ -17,13 +24,25 @@ for await(const line of createInterface({input:process.stdin})){
       const lead=priority(g)
       const ids=lead?[second[i],first[i]]:[first[i],second[i]]
       data[k]=g.build(ids,1.35,lead)
-      if(g.t===decisionEnd){
+      if(g.t===stop){
+        if(level<5){
+          const gap=maxGap(g.w,g.center)
+          const complete=g.w.pieces.every(p=>p.lock)&&gap<.5&&flood(g.w,.2).closed
+          data[k]+=Number(complete)*2-.2*gap
+          data[k+1]=Number(complete)
+          data[k+2]=gap
+          return
+        }
         data[k]+=g.build([wait,wait],1.35)
         while(g.t<g.end&&g.found<2){
           g.hunt.choose(seek(g.hunt.observe()))
           for(let j=0;j<30;j++)g.step()
         }
         data[k]+=g.hidden/300-.55*g.found
+        if(relative){
+          data[k+1]=Number(g.closed)
+          data[k+2]=maxGap(g.w,g.center)
+        }
         return
       }
     }

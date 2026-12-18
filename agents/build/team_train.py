@@ -5,18 +5,20 @@ from quad_train import Builders, update
 
 DIM=44
 class TeamWorlds(Pool):
-    def __init__(self):
-        self.ps=[subprocess.Popen(['node','team_worker.mjs'],cwd=ROOT,stdin=subprocess.PIPE,stdout=subprocess.PIPE) for _ in range(WORKERS)]
+    def __init__(self,dim=DIM):
+        self.dim=dim
+        args=['node','team_worker.mjs']+(['--relative'] if dim!=DIM else [])
+        self.ps=[subprocess.Popen(args,cwd=ROOT,stdin=subprocess.PIPE,stdout=subprocess.PIPE) for _ in range(WORKERS)]
     def run(self,**kw):
         n=N//WORKERS
         for i,p in enumerate(self.ps):
-            req={k:v[i*n:(i+1)*n] for k,v in kw.items()}
+            req={k:v[i*n:(i+1)*n] if isinstance(v,list) else v for k,v in kw.items()}
             p.stdin.write((json.dumps(req)+'\n').encode())
             p.stdin.flush()
-        stride=1+7*DIM
+        stride=1+7*self.dim
         buf=b''.join(p.stdout.read(stride*4*n) for p in self.ps)
         data=torch.from_numpy(np.frombuffer(buf,dtype=np.float32).copy()).view(N,stride)
-        return data[:,1:].reshape(N,7,DIM),data[:,0]
+        return data[:,1:].reshape(N,7,self.dim),data[:,0]
 
 def train(pool,refine=False):
     net=Builders(True)

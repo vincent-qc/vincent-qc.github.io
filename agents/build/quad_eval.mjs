@@ -1,3 +1,4 @@
+import {maxGap} from './relative.mjs'
 import {priority,teamActions} from './team.mjs'
 import {policy,pursuit,planQuad} from './policy.mjs'
 import {match,flood} from './arena.mjs'
@@ -15,14 +16,14 @@ for(let i=0;i<+n;i++){
     if(t%20===0)g.choose(plan?.[t/20]??(build.team?teamActions(g,build):[0,1].map(id=>build(g.observe(id)))),build.team?priority(g):0)
     g.step()
   }
-  const f=flood(g.w,.2),leak=g.exposure(f),joins=g.joins()
+  const gap=maxGap(g.w,g.center),f=flood(g.w,.2),leak=g.exposure(f),joins=g.joins()
   let first=g.end
   while(g.t<g.end&&g.found<2){
     if((g.t-g.prep)%30===0)g.hunt.choose(seek(g.hunt.observe()))
     g.step()
     if(g.found)first=Math.min(first,g.t)
   }
-  stats.push({seed,locks:g.locks,unlocks:g.unlocks,fountain:!!g.w.fountain,latency,leak,joins,closed:+f.closed,found:g.found,survival:g.hidden/300,first,last:g.t})
+  stats.push({seed,gap,locks:g.locks,unlocks:g.unlocks,fountain:!!g.w.fountain,latency,leak,joins,closed:+f.closed,found:g.found,survival:g.hidden/300,first,last:g.t})
 }
 const avg=k=>stats.reduce((s,r)=>s+r[k],0)/stats.length
 function captures(rows){
@@ -30,5 +31,6 @@ function captures(rows){
   return {rounds:rows.length,first:first.length,both:both.length,
     delay:both.reduce((s,r)=>s+r.last-r.first,0)/(10*both.length)}
 }
-console.log(JSON.stringify({builder,hunter,captures:captures(stats),wet:captures(stats.filter(r=>r.fountain)),dry:captures(stats.filter(r=>!r.fountain)),...Object.fromEntries(['locks','unlocks','latency','leak','joins','closed','found','survival'].map(k=>[k,avg(k)])),
+console.log(JSON.stringify({builder,hunter,captures:captures(stats),wet:captures(stats.filter(r=>r.fountain)),dry:captures(stats.filter(r=>!r.fountain)),...Object.fromEntries(['gap','locks','unlocks','latency','leak','joins','closed','found','survival'].map(k=>[k,avg(k)])),
+  smallest:stats.filter(r=>r.closed).sort((a,b)=>a.gap-b.gap).slice(0,5),
   wins:stats.filter(r=>r.found<2).length,examples:stats.filter(r=>r.last-r.first>=50&&r.found===2).sort((a,b)=>(b.last-b.first)-(a.last-a.first)).slice(0,4),best:stats.sort((a,b)=>a.leak-b.leak)[0]}))
