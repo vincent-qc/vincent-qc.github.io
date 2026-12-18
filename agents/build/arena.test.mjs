@@ -197,7 +197,7 @@ test('Quad pairs one hedge with the ramp and keeps all gardens off the paths',()
 })
 
 test('Quad policy and replay handle every hedge count',()=>{
-  const params=JSON.parse(readFileSync(new URL('./quad.json',import.meta.url)))
+  const params=JSON.parse(readFileSync(new URL('./fountain.json',import.meta.url)))
   const seen=new Set()
   for(let seed=0;seed<500&&seen.size<6;seed++){
     const round=builderRound(seed,params,11)
@@ -311,7 +311,7 @@ test('Quad end joins cap a small sight gap against stone without moving the wall
 })
 
 test('the replay preserves individual captures through the end of a round',()=>{
-  const weights=JSON.parse(readFileSync(new URL('./quad.json',import.meta.url)))
+  const weights=JSON.parse(readFileSync(new URL('./fountain.json',import.meta.url)))
   for(let seed=0;seed<40;seed++){
     const round=builderRound(seed,weights,11)
     for(let t=10;t<20;t+=.1){
@@ -344,4 +344,51 @@ test('Quad fountain is seed-stable, blocks travel and leaves sight open',()=>{
     assert.ok(Math.hypot(a.x,a.z)>2.65)
   }
   assert.ok(flood(layout(2,11).w,.2).accessible({x:0,z:0}))
+})
+
+test('the seeker finds a new sightline past a fountain and a captured teammate',()=>{
+  const {w}=layout(1,11)
+  w.pieces=[];w.ramps=[]
+  w.stones=[{x:0,z:-3.5,width:5,depth:.95,yaw:0,fixed:true}]
+  const [first,other,seeker]=w.actors
+  Object.assign(first,{x:0,z:3})
+  Object.assign(other,{x:0,z:-6})
+  Object.assign(seeker,{x:0,z:7})
+  const sim=physics(w)
+  const hunt=search(w,sim,()=>({}),steering(w,{x:0,z:-5}))
+  assert.ok(hunt.detect()&&first.found&&!other.found)
+  let detour=0
+  for(let t=0;t<300&&!other.found;t++){
+    sim.step(.1,{2:hunt.move(t,()=>flood(w))})
+    detour=Math.max(detour,Math.abs(seeker.x))
+    assert.ok(Math.hypot(seeker.x,seeker.z)>2.65)
+    assert.ok(Math.hypot(seeker.x-first.x,seeker.z-first.z)>2.27)
+    hunt.detect()
+  }
+  assert.ok(detour>2.5)
+  assert.ok(other.found)
+  assert.equal(first.z,3)
+})
+
+test('a first capture keeps playback running until the second capture or timeout',()=>{
+  const params=JSON.parse(readFileSync(new URL('./fountain.json',import.meta.url)))
+  for(let seed=1;seed<=24;seed++){
+    const round=builderRound(seed,params,11)
+    let first=null
+    for(let tick=0;tick<=300;tick++){
+      const t=10+tick/30
+      const status=round.sample(t)
+      if(status.includes('1/2 found')){
+        first??=t
+        assert.equal(round.duration,22)
+        assert.equal(round.view.actors.filter(a=>a.found).length,1)
+      }
+      if(status.startsWith('Seeker wins')){
+        assert.equal(round.view.actors.filter(a=>a.found).length,2)
+        if(first!==null&&t-first>1)return
+        break
+      }
+    }
+  }
+  assert.fail('No sustained two-target pursuit observed')
 })

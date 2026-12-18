@@ -2,13 +2,13 @@
 
 ## The Quad
 
-[Play the Quad](http://127.0.0.1:5188/?build=1211&layout=quad) uses stage 11. One random quadrant contains a movable 45-degree timber wedge alongside one full-length movable hedge. Neither team can lock it. Each other quadrant draws a stone corner, two parallel hedges, or stone with a short hedge. Quad hedges are 0.95 units thick. The generator enforces two to seven hedges and an open approach. A seeded coin flip adds a central fountain in half the layouts. The basin blocks travel and leaves sightlines open.
+[Play the Quad](http://127.0.0.1:5188/?build=6&layout=quad) uses stage 11. One random quadrant contains a movable 45-degree timber wedge alongside one full-length movable hedge. Neither team can lock it. Each other quadrant draws a stone corner, two parallel hedges, or stone with a short hedge. Quad hedges are 0.95 units thick. The generator enforces two to seven hedges and an open approach. A seeded coin flip adds a central fountain in half the layouts. The basin blocks travel and leaves sightlines open.
 
 During the ten-second setup the blue dragons select hedge jobs. The last two seconds are for finishing carries and taking cover. The orange dragon has thirty seconds to spot both hiders. A single clear sighting within 8.5 units counts. A found dragon lies down and becomes a static solid body. The remaining dragon can still seek cover. Finding both ends the round early. The viewer shows the search at triple speed.
 
 ### Training
 
-The hiders share an attention policy over padded, masked hedge observations. PPO starts from placement.json with reduced action-head scale. The seeker starts from a fresh network and chooses pursuit, one of four flanks, or ramp use every three simulated seconds. It has access to relative positions of unseen targets. Route planning, collision handling, grasping, close-range alignment, ramp handling and taking cover use programmed controllers. The learned actions select these skills. Ramp use is optional.
+The hiders share an attention policy over padded, masked hedge observations. Both actors start from quad.json. The hiders first imitate 7,742 decisions from 1,152 layouts. The teacher chooses among four simulated construction plans per layout, scored at release. Both teams then train jointly with PPO. The seeker chooses pursuit, one of four flanks, or ramp use every three simulated seconds. It has access to relative positions of unseen targets. Route planning, collision handling, grasping, close-range alignment, ramp handling and taking cover use programmed controllers. The learned actions select these skills. Ramp use is optional. After the first capture, the seeker immediately clears the old route and targets the remaining hider. It checks up to 32 reachable viewpoints for a clear line of sight and temporarily avoids a failed approach when it stops making progress. The second capture earns an extra reward. The original 30-second search clock continues.
 
 Hider rewards combine survival, capture penalties, ground path closure, connected endpoints and the change in sightline exposure from up to 48 reachable viewpoints around the home garden. Automatic alignment rejects poses that would displace another solid. Sampled exposure is an estimate and cannot guarantee every gap is sealed.
 
@@ -17,16 +17,16 @@ Run from this directory with Node, PyTorch, NumPy and the existing physics depen
 ```sh
 python quad_train.py
 python select_quad.py
-node quad_eval.mjs quad quad 1500000 192 plan
-node quad_eval.mjs placement quad 1500000 192
+node quad_eval.mjs fountain fountain 1750000 192 plan
+node quad_eval.mjs quad quad 1750000 192 plan
 node --test arena.test.mjs
 ```
 
-The shipped weights and the measurements below predate the ramp-side hedge and optional fountain. Use revision e3ef9a0 to reproduce the original experiment. Training uses 160 updates of 96 rounds, beginning with seed 1210000. Selection compares snapshots every 20 updates against fixed opponents on 128 validation seeds from 1320000. It writes the selected pair to quad.json. Evaluation uses 192 disjoint seeds starting at 1450000. The original placement.json supplies the comparison hider or direct pursuit baseline when used as the seeker.
+The demonstration seeds begin at 1550000. Joint training uses 120 updates of 96 rounds beginning at 1560000. Selection compares six snapshots per team against fixed opponents on 96 validation seeds beginning at 1620000. The seeker is selected for completing both captures with a tie preference for shorter delays. The selected pair is exported to fountain.json. The demo compares four plans before the round begins. It uses one greedy and three sampled action sequences without simulating future pursuit.
 
-The selected pair uses builder update 160 and seeker update 20. The viewer compares four build plans from the builder (one greedy and three seeded samples). It scores each at release using ground closure, connected ends and sampled sightlines. It never simulates future pursuit during selection. This took about 33 ms per round in local Node testing.
+The evaluation scripts use 192 held-out layouts starting at seed 1750000, with the same new routing and four-plan selection for both weight sets. The delay metric measures simulated seconds between captures in rounds where both were found.
 
-On a fresh set of 192 maps starting at 1500000 against the same trained seeker, the original builder had 47.5% sampled exposure, 0.50 connected ends per map, 2 ground closures and 17 wins. The retrained builder with plan selection had 31.7% exposure, 0.73 connected ends, 8 ground closures and 4 wins. The seeker still dominates. The geometry improvements have not translated to more hider wins.
+The selected builder came from update 100 and the seeker from update 60. The retrained pair found the first hider on all 192 maps and both on 190 (100/101 fountain, 90/91 open). The mean interval between successful captures was 4.74 simulated seconds. The prior pair found both on 188 maps. The old seeker against the new builders also found both on 190, so this comparison does not establish a benefit from the seeker weights alone. Ground closures rose from three to six with the retrained pair, but the seeker remains heavily favored.
 
 ## Other building modes
 

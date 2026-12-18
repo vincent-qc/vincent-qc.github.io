@@ -1,8 +1,29 @@
+import {readFileSync} from 'node:fs'
+import {policy,planQuad} from './policy.mjs'
 import {match} from './arena.mjs'
 import {createInterface} from 'node:readline'
-let games
+let games,teacher
 for await(const line of createInterface({input:process.stdin})){
-  const {reset,actions,weight}=JSON.parse(line)
+  const {reset,actions,weight,demos}=JSON.parse(line)
+  if(demos){
+    teacher??=policy(JSON.parse(readFileSync(new URL('./quad.json',import.meta.url))))
+    const examples=[]
+    for(const seed of demos){
+      const g=match(seed,11),plan=planQuad(seed,teacher)
+      for(const ids of plan){
+        if(g.t<80)for(const id of [0,1]){
+          if(g.w.actors[id].held)continue
+          const obs=g.observe(id)
+          const action=ids[id]===g.w.pieces.length*6?42:ids[id]
+          while(obs.length<112)obs.push(...Array.from({length:16},(_,i)=>i===10?2:0))
+          examples.push([obs,action])
+        }
+        g.build(ids,0)
+      }
+    }
+    process.stdout.write(JSON.stringify(examples)+'\n')
+    continue
+  }
   if(reset)games=reset.map(seed=>match(seed,11))
   const data=new Float32Array(games.length*244)
   games.forEach((g,i)=>{
@@ -15,7 +36,7 @@ for await(const line of createInterface({input:process.stdin})){
         const prev=g.found
         g.hunt.choose(actions[i])
         for(let j=0;j<30;j++)g.step()
-        data[k]=g.found-prev+.02*g.found
+        data[k]=g.found-prev+Number(prev<2&&g.found===2)+.02*g.found
         data[k+3]=+(prev<2)
       }
     }

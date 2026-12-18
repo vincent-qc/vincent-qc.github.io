@@ -100,7 +100,7 @@ export function builderRound(seed,weights,stage){
     if(sim.t<=prep)return 'Building · '+sim.w.pieces.filter(p=>p.lock).length+'/'+sim.w.pieces.length+' locked'
     if(sim.found===2)return 'Seeker wins · 2/2 found'
     if(sim.t>=end)return 'Hiders win · '+(2-sim.found)+' still hidden'
-    return 'Searching · '+sim.found+'/2 found'
+    return sim.found===1?'Seeking the second hider · 1/2 found':'Searching · 0/2 found'
   }
   return {view,sample,get duration(){return finish}}
 }

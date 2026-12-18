@@ -40,7 +40,7 @@ const stageFor=seed=>mode==='mixed'?6+Math.abs(Math.floor(seed))%5:4+modes.index
 const trained=building||query.has('agents')&&!query.has('first')&&!query.has('linear')
 const openPolicy=trained&&query.has('open')&&!query.has('previous')
 function LearnedArena(){
-  const file=building?(mode==='quad'?'quad.json':'placement.json'):openPolicy?(query.has('scratch')?'open.bin':'bootstrap.bin'):'actors.bin'
+  const file=building?(mode==='quad'?'fountain.json':'placement.json'):openPolicy?(query.has('scratch')?'open.bin':'bootstrap.bin'):'actors.bin'
   const weights=useLoader(T.FileLoader,file,loader=>loader.setResponseType('arraybuffer'))
   return <Arena weights={building?JSON.parse(new TextDecoder().decode(weights)):weights}/>
 }

@@ -38,8 +38,32 @@ export function search(w,engine,motor,steer){
     if(Math.abs(error)>.08)cmd.turn=Math.sign(error)
     return cmd
   }
+  // Once a dragon is down, try reachable viewpoints around its teammate.
+  // A failed approach is temporarily excluded to break repeated dead ends.
+  let last=null,avoid=null,until=0
+  function viewpoint(f,target,t){
+    if(!last||t-last.t>=20){
+      if(last&&distance(last,a)<1.3&&goal){
+        avoid=goal
+        until=t+45
+      }
+      last={x:a.x,z:a.z,t}
+    }
+    let best=Infinity,point=null
+    for(let i=0;i<16;i++){
+      const theta=i*Math.PI/8
+      for(const r of [3.6,6.4]){
+        const q={x:target.x+r*Math.sin(theta),z:target.z+r*Math.cos(theta),y:0}
+        if(Math.max(Math.abs(q.x),Math.abs(q.z))>9.7||!f.accessible(q))continue
+        if(avoid&&t<until&&distance(q,avoid)<3)continue
+        const cost=f.cost(q)+(mode?1-Math.cos(theta-mode*Math.PI/2):0)
+        if(cost<best&&visible(w,q,target)){point=q;best=cost}
+      }
+    }
+    return point
+  }
   function move(t,paths){
-    const [target]=active()
+    const [target,second]=active()
     if(!target)return {}
     if(cross&&cross.ticks-->0){
       if(cross.foot&&distance(a,cross.foot)<.36)cross.foot=null
@@ -51,8 +75,8 @@ export function search(w,engine,motor,steer){
     }
     if(t%5===0||!waypoint){
       const f=paths()
-      goal=null
-      if(mode>=1&&mode<=4){
+      goal=second?null:viewpoint(f,target,t)
+      if(!goal&&mode>=1&&mode<=4){
         const angle=mode*Math.PI/2
         goal={x:target.x+Math.cos(angle)*4.8,z:target.z+Math.sin(angle)*4.8}
         if(Math.max(Math.abs(goal.x),Math.abs(goal.z))>9.8||!f.accessible(goal)||distance(a,goal)<1)goal=null

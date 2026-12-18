@@ -172,7 +172,7 @@ export function flood(w,cell=.5,lockedOnly=true){
     }
     return {x:(at%n)*cell-10,z:Math.floor(at/n)*cell-10}
   }
-  return {closed,length,waypoint,accessible:p=>{
+  return {closed,length,waypoint,cost:p=>(map[index(p)]-1)*cell,accessible:p=>{
     const i=index(p)
     return i>=0&&map[i]>0
   }}

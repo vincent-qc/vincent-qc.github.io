@@ -1,7 +1,7 @@
 import {policy,pursuit,planQuad} from './policy.mjs'
 import {match,flood} from './arena.mjs'
 import {readFileSync} from 'node:fs'
-const [builder='quad',hunter=builder,base=1300000,n=96,mode]=process.argv.slice(2)
+const [builder='fountain',hunter=builder,base=1300000,n=96,mode]=process.argv.slice(2)
 const load=name=>JSON.parse(readFileSync(new URL(name+'.json',import.meta.url)))
 const build=policy(load(builder)),seek=pursuit(load(hunter))
 const stats=[]
@@ -21,8 +21,13 @@ for(let i=0;i<+n;i++){
     g.step()
     if(g.found)first=Math.min(first,g.t)
   }
-  stats.push({seed,latency,leak,joins,closed:+f.closed,found:g.found,survival:g.hidden/300,first,last:g.t})
+  stats.push({seed,fountain:!!g.w.fountain,latency,leak,joins,closed:+f.closed,found:g.found,survival:g.hidden/300,first,last:g.t})
 }
 const avg=k=>stats.reduce((s,r)=>s+r[k],0)/stats.length
-console.log(JSON.stringify({builder,hunter,...Object.fromEntries(['latency','leak','joins','closed','found','survival'].map(k=>[k,avg(k)])),
-  wins:stats.filter(r=>r.found<2).length,examples:stats.filter(r=>r.last-r.first>=50&&r.found===2).slice(0,2),best:stats.sort((a,b)=>a.leak-b.leak)[0]}))
+function captures(rows){
+  const first=rows.filter(r=>r.found>0),both=first.filter(r=>r.found===2)
+  return {rounds:rows.length,first:first.length,both:both.length,
+    delay:both.reduce((s,r)=>s+r.last-r.first,0)/(10*both.length)}
+}
+console.log(JSON.stringify({builder,hunter,captures:captures(stats),wet:captures(stats.filter(r=>r.fountain)),dry:captures(stats.filter(r=>!r.fountain)),...Object.fromEntries(['latency','leak','joins','closed','found','survival'].map(k=>[k,avg(k)])),
+  wins:stats.filter(r=>r.found<2).length,examples:stats.filter(r=>r.last-r.first>=50&&r.found===2).sort((a,b)=>(b.last-b.first)-(a.last-a.first)).slice(0,4),best:stats.sort((a,b)=>a.leak-b.leak)[0]}))

@@ -25,6 +25,16 @@ class Seeker(nn.Module):
 class Worlds(Pool):
     def __init__(self):
         self.ps=[subprocess.Popen(['node','quad_worker.mjs'],cwd=ROOT,stdin=subprocess.PIPE,stdout=subprocess.PIPE) for _ in range(WORKERS)]
+    def examples(self,start):
+        size=N//WORKERS
+        for i,p in enumerate(self.ps):
+            seeds=list(range(start+i*size,start+(i+1)*size))
+            p.stdin.write((json.dumps(dict(demos=seeds))+'\n').encode())
+            p.stdin.flush()
+        rows=[row for p in self.ps for row in json.loads(p.stdout.readline())]
+        x,a=zip(*rows)
+        return torch.tensor(x,dtype=torch.float32).reshape(-1,7,16),torch.tensor(a)
+
     def run(self,**kw):
         n=N//WORKERS
         for i,p in enumerate(self.ps):
@@ -58,15 +68,22 @@ def update(net,opt,history):
 def train(pool):
     start=time.time()
     h,s=Builders(True),Seeker()
-    prior=json.loads((ROOT/'placement.json').read_text())
+    prior=json.loads((ROOT/'quad.json').read_text())
     h.load_state_dict({k:torch.tensor(v) for k,v in prior.items()},strict=False)
     s.load_state_dict({k[5:]:torch.tensor(v) for k,v in prior.items() if k.startswith('hunt.')},strict=False)
-    with torch.no_grad():
-        h.head.weight.mul_(.12)
-        h.head.bias.mul_(.12)
-    ho,so=torch.optim.Adam(h.parameters(),lr=.0015),torch.optim.Adam(s.parameters(),lr=.004)
-    for j in range(160):
-        x,y,info=pool.run(reset=list(range(1210000+j*N,1210000+(j+1)*N)))
+    ho,so=torch.optim.Adam(h.parameters(),lr=.0008),torch.optim.Adam(s.parameters(),lr=.0015)
+    examples=0
+    for j in range(12):
+        obs,ids=pool.examples(1550000+j*N)
+        examples+=len(ids)
+        for _ in range(3):
+            loss=nn.functional.cross_entropy(h(obs)[0],ids)
+            ho.zero_grad()
+            loss.backward()
+            ho.step()
+        print('imitation',j+1,examples,round(loss.item(),3),flush=True)
+    for j in range(120):
+        x,y,info=pool.run(reset=list(range(1560000+j*N,1560000+(j+1)*N)))
         bh,sh=[],[]
         with torch.no_grad():
             for t in range(15):
@@ -74,7 +91,7 @@ def train(pool):
                 logits,v=net(obs)
                 dist=torch.distributions.Categorical(logits=logits)
                 a=dist.sample()
-                x,y,info=pool.run(actions=a.tolist(),weight=1.6-.8*j/160)
+                x,y,info=pool.run(actions=a.tolist(),weight=1.6-.8*j/120)
                 r,mask=(info[:,0:1].expand_as(v).clone(),torch.ones_like(v)) if t<5 else (info[:,0],info[:,3])
                 hist.append((obs,a,dist.log_prob(a),v,r,mask))
             bh[-1][4].add_((info[:,1]-.55*info[:,2])[:,None])
@@ -83,7 +100,7 @@ def train(pool):
         print(j+1,'survival, found',info[:,1:3].mean(0).numpy().round(3),round(time.time()-start,1),flush=True)
         if (j+1)%10==0:
             out={prefix+k:v.tolist() for net,prefix in [(h,''),(s,'hunt.')] for k,v in net.state_dict().items() if not k.startswith('value')}
-            (ROOT/f'snap-garden-{j+1}.json').write_text(json.dumps(out,separators=(',',':')))
+            (ROOT/f'snap-fountain-{j+1}.json').write_text(json.dumps(out,separators=(',',':')))
 
 if __name__=='__main__':
     pool=Worlds()
