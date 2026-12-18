@@ -1,3 +1,5 @@
+import {candidate} from './layouts.mjs'
+import {steering} from './steering.mjs'
 import {create,north} from '../../little-worlds/fort.mjs'
 import {physics,local} from '../../little-worlds/physics.mjs'
 import {visible} from '../recurrent/env.mjs'
@@ -33,6 +35,7 @@ export function layout(seed,stage){
     w.actors.length=3
     w.pieces.length=0
     const center={x:range(-1.35,1.35),z:range(-.55,1.55)}
+    if(stage===8)center.z=range(-4.9,-3.65)
     const rot=range(-Math.PI,Math.PI)
     const theta=range(0,Math.PI*2)
     for(const [i,a] of w.actors.entries()){
@@ -40,6 +43,7 @@ export function layout(seed,stage){
       a.x=i===2?range(-7,7):center.x+r*Math.cos(theta)
       a.z=i===2?r:center.z+r*Math.sin(theta)
     }
+    let attempts=0
     const missing=[0,1,1,1,2,5,5][stage]
     const start=Math.floor(random()*5)
     for(let i=0;i<5;i++){
@@ -47,16 +51,17 @@ export function layout(seed,stage){
       const angle=rot+i*Math.PI*2/5+range(-.035,.035)
       const dr=loose?[0,0,1.45,3.1,3.05,2.4,0][stage]:0
       const r=4.05+dr+range(-.18,.18)+(stage===5?range(-1.6,1.4):0)
-      const x=stage===6?range(-9,9):center.x+r*Math.sin(angle)
-      const z=stage===6?range(-8.8,9):center.z+r*Math.cos(angle)
+      let x=stage===6?range(-9,9):center.x+r*Math.sin(angle)
+      let z=stage===6?range(-8.8,9):center.z+r*Math.cos(angle)
       const jitter=loose?[0,.05,.09,.2,.24,.48,Math.PI][stage]:.045
-      const yaw=angle+range(-jitter,jitter)
-      const width=stage>=5?range(3.9,7.4):range(4.25,4.95)
+      let yaw=angle+range(-jitter,jitter)
+      let width=stage>=5?range(3.9,7.4):range(4.25,4.95)
+      if(stage>6)({x,z,yaw,width}=candidate(stage,i,range,center,rot))
       const depth=.8
-      const p={x,z,yaw,width,depth,w:width,d:depth,angle:0,lock:loose?null:'blue',held:null,stair:false}
+      const p={x,z,yaw,width,depth,w:width,d:depth,angle:0,lock:loose||stage>6?null:'blue',held:null,stair:false}
       if(Math.abs(x)+extent(p,1,0)>10.83||Math.abs(z)+extent(p,0,1)>10.83||
          w.actors.some(a=>local(p,a).gap<1.24)||[...w.pieces,...buildings].some(q=>clearance(p,q)<.06)){
-        if(stage===6&&random()<.97){i--;continue}
+        if(stage>6&&++attempts<120||stage===6&&random()<.97){i--;continue}
         break
       }
       w.pieces.push(p)
@@ -125,7 +130,10 @@ export function flood(w,cell=.5,lockedOnly=true){
     }
     return {x:(at%n)*cell-10,z:Math.floor(at/n)*cell-10}
   }
-  return {closed,length,waypoint}
+  return {closed,length,waypoint,accessible:p=>{
+    const i=index(p)
+    return i>=0&&map[i]>0
+  }}
 }
 
 export const dim=16,options=4
@@ -134,10 +142,27 @@ export function match(seed,stage=6){
   const engine=physics(w),[left,right,seeker]=w.actors
   const blue=[left,right],task=[null,null]
   const state={w,t:0,hidden:0,closed:false,locks:0,moved:0}
+  // Sample plausible viewing positions reachable from outside. Only locked
+  // pieces count for this shaping term so a loose wall cannot earn credit.
+  function exposure(f){
+    const barriers={pieces:w.pieces.filter(p=>p.lock)}
+    let rays=0,leaks=0
+    for(let i=0;i<24;i++){
+      const angle=i*Math.PI/12
+      const eye={x:center.x+6.6*Math.cos(angle),z:center.z+6.6*Math.sin(angle),y:0}
+      if(Math.max(Math.abs(eye.x),Math.abs(eye.z))>9.85||!f.accessible(eye))continue
+      for(const a of blue)if(dist(eye,a)<=8.5){
+        rays++
+        if(visible(barriers,eye,a))leaks++
+      }
+    }
+    return rays?leaks/rays:1
+  }
   const potential=()=>{
     const f=flood(w)
-    return (f.closed?1:0)+f.length.reduce((s,d)=>s+Math.min(d,24)/96,0)
+    return (f.closed?1:0)-.85*exposure(f)+f.length.reduce((s,d)=>s+Math.min(d,24)/96,0)
   }
+  const steer=steering(w,center)
   let prior=potential(),waypoint=null
   function observe(i){
     const a=blue[i],mate=blue[1-i],out=[]
@@ -193,9 +218,7 @@ export function match(seed,stage=6){
       for(let i=0;i<2;i++)inputs[i]=builder(blue[i],i)
     }else{
       if(state.t%5===0)waypoint=flood(w).waypoint()
-      const target=dist(seeker,left)<dist(seeker,right)?left:right
-      if(!waypoint)waypoint={x:center.x+6*Math.sin(state.t*.06),z:center.z+6*Math.cos(state.t*.06)}
-      inputs[2]=motor(seeker,visible(w,seeker,target)?target:waypoint,5.2)
+      inputs[2]=steer(waypoint)
       for(const a of blue){
         const away=unit(seeker,a)
         inputs[a.id]=visible(w,a,seeker)?{x:away.x*4.6,z:away.z*4.6}:{}
@@ -218,5 +241,5 @@ export function match(seed,stage=6){
     }
     return reward
   }
-  return Object.assign(state,{step,advance,observe,choose})
+  return Object.assign(state,{step,advance,observe,choose,exposure})
 }

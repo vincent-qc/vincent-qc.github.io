@@ -10,7 +10,7 @@ const weights=JSON.parse(readFileSync(new URL('./builder.json',import.meta.url))
 test('five random length hedges have identical thickness, clear starts and no stairs',()=>{
   const angles=new Set(),lengths=new Set()
   for(let seed=0;seed<500;seed++){
-    const {w}=layout(seed,seed%6+1)
+    const {w}=layout(seed,seed%10+1)
     assert.equal(w.actors.length,3)
     assert.equal(w.pieces.length,5)
     for(const p of w.pieces){
@@ -41,7 +41,7 @@ test('a loose gate gives a path and locking it encloses both hiders',()=>{
   assert.equal(flood(w,.2).closed,false)
 })
 test('random stages are reproducible with every piece initially free',()=>{
-  for(const level of [5,6]){
+  for(const level of [5,6,7,8,9,10]){
     const g=match(118,level)
     assert.ok(g.w.pieces.every(p=>!p.lock))
     assert.deepEqual(g.w,match(118,level).w)

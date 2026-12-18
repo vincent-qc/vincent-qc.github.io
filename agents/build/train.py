@@ -1,4 +1,5 @@
 """Reverse curriculum and shared attention PPO for two builders."""
+import argparse
 import torch, subprocess, random, time,json
 import numpy as np
 from torch import nn
@@ -43,17 +44,26 @@ class Pool:
         for p in self.ps:
             p.stdin.close();p.wait()
 
-def train(pool):
+def train(pool,extend=False):
     start=time.time()
     net=Actor()
-    opt=torch.optim.Adam(net.parameters(),lr=.003)
+    if extend:
+        state=json.loads((ROOT/'builder.json').read_text())
+        net.load_state_dict({**net.state_dict(),**{k:torch.tensor(v) for k,v in state.items()}})
+    opt=torch.optim.Adam(net.parameters(),lr=.001 if extend else .003)
+    prefix='snap-mix' if extend else 'snap'
+    base=810000 if extend else 500000
     level=1
     rounds=0
-    for j in range(132):
+    for j in range(80 if extend else 132):
         # Rehearse easier levels, then mix freely scattered and radial starts.
         levels=[level if i<72 or level==1 else (5 if level==6 else random.randrange(1,level)) for i in range(N)]
-        x,_=pool.run(reset=[[500000+j*N+i,l] for i,l in enumerate(levels)])
+        if extend:
+            levels=[5,6,6,7,8,9,10,random.randrange(6,11)]*(N//8)
+            random.shuffle(levels)
+        x,_=pool.run(reset=[[base+j*N+i,l] for i,l in enumerate(levels)])
         weight=1.6*min(1,max(0,(118-j)/58))
+        if extend:weight=1.6*min(1,max(0,(68-j)/30))
         history=[]
         with torch.no_grad():
             for t in range(5):
@@ -82,14 +92,17 @@ def train(pool):
             opt.step()
         rounds+=1
         success=float(info[:72,1].mean())
-        print(j+1,level,round(weight,2),info[:72,1:].mean(0).numpy().round(3),round(time.time()-start,1),flush=True)
+        print(j+1,"mixed" if extend else level,round(weight,2),info[:N if extend else 72,1:].mean(0).numpy().round(3),round(time.time()-start,1),flush=True)
         if (j+1)%10==0 or j==131:
             params={k:v.detach().numpy().tolist() for k,v in net.state_dict().items() if not k.startswith('value')}
-            (ROOT/f'snap-{j+1}.json').write_text(json.dumps(params,separators=(',',':')))
-        if level<6 and ((rounds>=5 and success>=[0,.85,.75,.65,.5,.32][level]) or rounds>=17):
+            (ROOT/f'{prefix}-{j+1}.json').write_text(json.dumps(params,separators=(',',':')))
+        if not extend and level<6 and ((rounds>=5 and success>=[0,.85,.75,.65,.5,.32][level]) or rounds>=17):
             level+=1
             rounds=0
 if __name__=='__main__':
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--extend',action='store_true')
+    args=parser.parse_args()
     pool=Pool()
-    try:train(pool)
+    try:train(pool,args.extend)
     finally:pool.close()
