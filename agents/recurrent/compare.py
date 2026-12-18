@@ -20,3 +20,10 @@ try:
         print(key,'delta',d.mean(),'CI',np.quantile(rng.choice(d,(3000,n)).mean(1),[.025,.975]))
     np.savez(ROOT/'test.npz',**rows)
 finally:pool.close()
+import csv
+with (ROOT/'heldout.csv').open('w') as out:
+    writer=csv.writer(out,lineterminator='\n')
+    writer.writerow(['scenario','seed','hidden_fraction','in_place_2s','entered','hider_grabs','hider_locks','first_seen_or_timeout_s'])
+    for k,data in rows.items():
+        for j,row in enumerate(data):
+            writer.writerow([k,80000+j,*[round(x,8) for x in row]])

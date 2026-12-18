@@ -1,3 +1,5 @@
+The current [recurrent physics demo](recurrent/README.md) supersedes the linear agents below. Use `?agents&linear` for the older checkpoint.
+
 # Little Worlds agents
 
 Run from the repository root using Node 22. The trainer and evaluator use local workers and no additional packages.

@@ -13,10 +13,6 @@ if __name__=='__main__':
     try:
         scores={}
         for name in sys.argv[1:]:
-            import time
-            for _ in range(120):
-                if (ROOT/(name+".json")).exists(): break
-                time.sleep(1)
             nets=load(name)
             one,two,stairs,duel,free=[evaluate(pool,nets,s,'full',24,60000).mean(0) for s in range(1,6)]
             # Evaluate independent skills as well as held-out self-play.

@@ -1,3 +1,4 @@
+import {neuralRound} from '../agents/recurrent/replay.mjs'
 import {round} from '../agents/live.mjs'
 import * as T from 'three'
 import {createRoot} from 'react-dom/client'
@@ -25,7 +26,13 @@ function shade(parent,w,d){
   return plane
 }
 
-function Arena(){
+const query=new URLSearchParams(location.search)
+const trained=query.has('agents')&&!query.has('first')&&!query.has('linear')
+function LearnedArena(){
+  const weights=useLoader(T.FileLoader,'actors.bin',loader=>loader.setResponseType('arraybuffer'))
+  return <Arena weights={weights}/>
+}
+function Arena({weights}){
   const hall=useRef(),root=useRef(),loop=useRef()
   const {camera,gl,invalidate,size}=useThree()
   const asset=useLoader(GLTFLoader,'body.glb').scene.getObjectByName('Dragon')
@@ -63,7 +70,7 @@ function Arena(){
     island(g)
     const abyss=shade(g,17,12)
     abyss.position.y=-14.2
-    const params=new URLSearchParams(location.search)
+    const params=query
     const live=params.has('agents')
     const preview=!live&&params.has('physics')
     const joining=preview&&params.get('physics')==='join'
@@ -77,7 +84,13 @@ function Arena(){
     }
     const legacy=live&&params.has('first')
     let seed=Number(params.get('agents'))||Math.floor(Math.random()*1000000)
-    let match=live?round(seed,legacy):null,summary='Live · Hiders preparing'
+    const newRound=()=>trained?neuralRound(seed,weights,params.has('open')):round(seed,legacy)
+    let match=live?newRound():null,summary='Live · Hiders preparing'
+    if(trained){
+      $('#help').textContent='Recurrent PPO · 2 vs 2'
+      $('#joins').textContent=params.has('open')?'Fort layouts':'Open layouts'
+      $('#joins').href=params.has('open')?'?agents':'?agents&open'
+    }
     if(live){
       $('#agents').href='./'
       $('#agents').textContent='Fort demo'
@@ -101,21 +114,23 @@ function Arena(){
       if(!manual)sim.action(world.actors[0],'grab')
     }
     if(preview)setupPreview()
-    const objects=furniture(g,world.pieces)
+    // Geometry uses the canonical dimensions. A randomized world may already
+    // have exchanged width and depth to describe its rotated collision box.
+    const objects=furniture(g,create().pieces)
     const dragons=world.actors.map(a=>dragon(g,a.id,shade,asset))
-    if(live&&!legacy)for(const d of dragons)d.root.scale.setScalar(.86)
+    for(const d of dragons)d.root.scale.setScalar(sim||live&&!legacy ? .92 : 1.05)
     const cursor=new T.Mesh(new T.RingGeometry(.78,.88,48),new T.MeshBasicMaterial({color:'#fff6b5',side:T.DoubleSide}))
     cursor.rotation.x=-Math.PI/2
     g.add(cursor)
     const pressed=new Set()
     let message='',until=0
     function reset(){
-      if(live)match=round(seed,legacy)
+      if(live)match=newRound()
       world=match?.view??create();time=0;until=0;pressed.clear()
       sim=null
       if(preview)setupPreview()
       else if(manual)enablePhysics()
-      dragons.forEach((d,i)=>{d.resetPose();d.root.scale.setScalar(sim ? .83 : live&&!legacy ? .86 : 1);d.root.rotation.y=world.actors[i].heading})
+      dragons.forEach((d,i)=>{d.resetPose();d.root.scale.setScalar(sim||live&&!legacy ? .92 : 1.05);d.root.rotation.y=world.actors[i].heading})
       gl.shadowMap.needsUpdate=true
       invalidate()
     }
@@ -202,7 +217,7 @@ function Arena(){
         invalidate()
       }
       const who=world.actors[selected]
-      if(sim)for(const d of dragons)d.root.scale.setScalar(.83)
+      if(sim)for(const d of dragons)d.root.scale.setScalar(.92)
       const title=live||(preview&&!manual)?summary:manual?(time<until?message:(who.team==='blue'?'Hider ':'Seeker ')+(1+selected%2)+(who.held?' · Holding '+(who.held.stair?'stairs':'hedge'):'')):beats.findLast(([at])=>time>=at)[1]
       if($('#status').textContent!==title)$('#status').textContent=title
       world.pieces.forEach((p,i)=>{
@@ -220,18 +235,20 @@ function Arena(){
       world.actors.forEach((a,i)=>{
         const d=dragons[i]
         const elapsed=paused?0:dt
-        const climbing=world.pieces.find(p=>p.stair&&(sim?local(p,a).gap===0:Math.abs(a.x-p.x)<p.w/2&&Math.abs(a.z-p.z)<p.d/2))
+        const climbing=world.pieces.find(p=>p.stair&&(sim||trained?local(p,a).gap===0:Math.abs(a.x-p.x)<p.w/2&&Math.abs(a.z-p.z)<p.d/2))
         let y=a.y
-        if(climbing&&(sim||a.y<=level(climbing,a.x,a.z)+.001)){
-          const along=sim?-local(climbing,a).z:[climbing.z-a.z,climbing.x-a.x,a.z-climbing.z,a.x-climbing.x][climbing.angle]
+        if(climbing&&(sim||trained||a.y<=level(climbing,a.x,a.z)+.001)){
+          const along=sim||trained?-local(climbing,a).z:[climbing.z-a.z,climbing.x-a.x,a.z-climbing.z,a.x-climbing.x][climbing.angle]
           y=Math.max(a.y-.16,Math.min(height,(along+1.8)*height/3.6+.14))
         }
         d.root.position.set(a.x,y,a.z)
         d.heading=a.heading
-        d.caught=!manual&&time>=23.2&&!d.seeker
+        d.caught=(!manual&&time>=23.2||trained&&summary.startsWith('Seekers win'))&&!d.seeker
         // Cap the running cadence instead of cycling the paws five times per second.
         const gait=live&&!legacy?Math.min(a.speed,3.65):a.speed
-        d.pose(time,elapsed,gait,!manual&&time>=23.2&&d.seeker,!manual&&time<(live?2:12.5)&&d.seeker,!live&&!manual&&!d.seeker&&time>=12.3&&time<21)
+        d.pose(time,elapsed,gait,(!manual&&time>=23.2||trained&&summary.startsWith('Seekers win'))&&d.seeker,
+          !manual&&(trained?summary.startsWith('Building'):time<(live?2:12.5))&&d.seeker,
+          !d.seeker&&(trained?summary.startsWith('Cover ready'):!live&&!manual&&time>=12.3&&time<21))
         if(climbing){
           const tilt=.38*Math.cos(a.heading-(climbing.yaw??climbing.angle*Math.PI/2))
           d.back.rotation.x+=tilt
@@ -242,7 +259,7 @@ function Arena(){
     }
     loop.current={frame,controls}
     return ()=>{controls.dispose();window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',blur)}
-  },[camera,gl,invalidate,asset])
+  },[camera,gl,invalidate,asset,weights])
   return <>
     <hemisphereLight args={['#fff9ed','#f2e9dd',1.92]}/>
     <directionalLight position={[-9,23,12]} intensity={2.05} color="#fff3df" castShadow shadow-mapSize={[1024,1024]}
@@ -255,6 +272,6 @@ function Arena(){
 createRoot(document.querySelector('#scene')).render(
   <Canvas orthographic frameloop="demand" shadows="variance" dpr={[1,1.65]}
     camera={{position:[10,20,39],near:.1,far:110}} gl={{antialias:true}}>
-    <Arena/>
+    {trained?<LearnedArena/>:<Arena/>}
   </Canvas>
 )
