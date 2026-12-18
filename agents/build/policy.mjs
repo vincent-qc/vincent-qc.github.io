@@ -121,7 +121,7 @@ export function builderRound(seed,weights,stage){
   const replay=records?.[((seed-1)%records.length+records.length)%records.length]
   if(replay)seed=replay.seed
   const direct=!!replay?.commands
-  const act=direct?null:policy(weights),sim=direct?directGame(seed,false,replay.duo).sim:match(seed,stage,act.learnLocks,5,act.motor,!!replay)
+  const act=direct?null:policy(weights),sim=direct?directGame(seed,false,replay.duo,replay.pressure).sim:match(seed,stage,act.learnLocks,5,act.motor,!!replay)
   let seen=0
   const {prep,end}=sim
   const plan=direct?null:replay?.plan??(stage===11?planQuad(seed,act):null)

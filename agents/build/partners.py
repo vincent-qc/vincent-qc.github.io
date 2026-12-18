@@ -35,24 +35,29 @@ def shared(data,duo):
     return torch.cat((own,channel),-1).reshape(2*N,42)
 
 @torch.no_grad()
-def play(pool,seed,h,s,old=None):
+def play(pool,seed,h,s,old=None,pressure=False):
+    prep=50 if pressure else 30
     duo=torch.randperm(N)<60
     active=torch.stack((torch.ones_like(duo),duo),1)
     if old is not None:active[~duo]=False
-    data=pool.run(reset=list(range(seed,seed+N)),duos=duo.tolist())
+    data=pool.run(reset=list(range(seed,seed+N)),duos=duo.tolist(),pressure=pressure)
     hs=ss=os=None
     bh,sh=[],[]
     seen=torch.zeros(N)
     grabs=0
-    for tick in range(90):
+    for tick in range(prep+60):
         raw=data[:,20:318].reshape(N,2,149)
         extra=torch.cat((data[:,318:320],duo[:,None]),1)[:,None,:].expand(-1,2,3)
+        if pressure:
+            # Mask only the hider inputs. The seekers still share observations.
+            extra=extra.clone()
+            extra[:,:,:2]*=data[:,337:339,None]
         x=torch.cat((raw,extra),2).reshape(1,2*N,152)
         a,p,v,_,hs=h(x,hs)
         cmd=a[0].clone()
         cmd[:,:3]=cmd[:,:3].tanh()
         modes=None
-        if tick>=30 and tick%2==0:
+        if tick>=prep and tick%2==0:
             row,ss=sample(s,shared(data,duo),ss)
             ids=row[1].reshape(N,2).clone()
             if old is not None:
@@ -61,9 +66,9 @@ def play(pool,seed,h,s,old=None):
             modes=ids.tolist()
             hits=torch.zeros(N)
         data=pool.run(actions=cmd.reshape(N,2,4).tolist(),modes=modes)
-        if tick==29:closed=float(data[:,3].mean())
+        if tick==prep-1:closed=float(data[:,3].mean())
         r=.025*data[:,2]
-        if tick>=30:
+        if tick>=prep:
             hits+=data[:,0]
             seen+=data[:,0]
             r=r+.1*(1-.4*data[:,0])
@@ -80,6 +85,8 @@ def train(pool,args):
     path=out/'latest.pt'
     resume=path.exists()
     d=torch.load(path if resume else out/'handoff.pt',weights_only=True)
+    args.pressure=args.pressure or d.get('pressure',False)
+    pool.stride=339 if args.pressure else 337
     h,s=Hiders(),Partners()
     rivals=d['rivals']
     h.load_state_dict(d['h'],strict=resume)
@@ -96,27 +103,28 @@ def train(pool,args):
     random.setstate(d['random'])
     start=d['batch']
     stop=start+args.test if args.test else 500000//N
-    print('start',start*N,'target',stop*N,'leader',rivals[0][1],'duo 60 solo 20',flush=True)
+    print('pressure',args.pressure,'start',start*N,'target',stop*N,'leader',rivals[0][1],'duo 60 solo 20',flush=True)
     now=time.time()
     for i in range(start,stop):
         if i%2:old.load_state_dict(random.choice(rivals[:3])[2])
-        bh,sh,duo,solo,grabs,closed=play(pool,8000000+i*N,h,s,old if i%2 else None)
+        bh,sh,duo,solo,grabs,closed=play(pool,8000000+i*N,h,s,old if i%2 else None,args.pressure)
         improve(h,ho,bh)
         update(s,so,sh,epochs=3)
         n=i+1
         print('episodes',n*N,'duo_seen',round(duo,4),'solo_seen',round(solo,4),'grabs',round(grabs,2),'closed',round(closed,4),'seconds',round(time.time()-now,1),flush=True)
         if i==start or n%10==0 or n==stop:
-            state=dict(batch=n,h=h.state_dict(),s=s.state_dict(),ho=ho.state_dict(),so=so.state_dict(),
+            state=dict(pressure=args.pressure,batch=n,h=h.state_dict(),s=s.state_dict(),ho=ho.state_dict(),so=so.state_dict(),
                        rivals=rivals,rng=torch.get_rng_state(),random=random.getstate())
             tmp=out/'pending.pt'
             torch.save(state,tmp)
             tmp.replace(path)
             if n%250==0 or n==stop:
-                torch.save(dict(h=state['h'],s=state['s']),out/f'pair-{n*N}.pt')
+                torch.save(dict(pressure=args.pressure,h=state['h'],s=state['s']),out/f'pair-{n*N}.pt')
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--name',default='partners')
+    parser.add_argument('--pressure',action='store_true')
     parser.add_argument('--test',type=int,default=0)
     args=parser.parse_args()
     pool=MixedPool()

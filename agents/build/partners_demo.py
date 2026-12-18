@@ -6,7 +6,9 @@ d=torch.load(ROOT/'league-runs/partners/preview.pt',weights_only=True)
 h,s=Hiders(),Partners()
 h.load_state_dict(d['h'])
 s.load_state_dict(d['s'])
+pressure=d.get('pressure',False)
 pool=MixedPool()
+if pressure:pool.stride=339
 class Recorder:
     def run(self,**kwargs):
         data=pool.run(**kwargs)
@@ -21,8 +23,8 @@ class Recorder:
                 r['grabs']+=int(data[i,1])
         return data
 base=9600000
-records=[dict(seed=base+i,commands=[],hunt=[],closed=0,seen=0,grabs=0) for i in range(N)]
-try:play(Recorder(),base,h,s)
+records=[dict(pressure=pressure,seed=base+i,commands=[],hunt=[],closed=0,seen=0,grabs=0) for i in range(N)]
+try:play(Recorder(),base,h,s,pressure=pressure)
 finally:pool.close()
 records=[r for r in records if r["duo"]]
 records.sort(key=lambda r:r['seen'])

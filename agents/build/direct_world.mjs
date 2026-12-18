@@ -1,3 +1,4 @@
+import {visible} from '../recurrent/env.mjs'
 import {layout,flood} from './arena.mjs'
 import {physics,local} from '../../little-worlds/physics.mjs'
 import {search} from './search.mjs'
@@ -29,14 +30,15 @@ export function teamSight(hunts){
   return visible
 }
 
-export function game(seed,benchmark,duo=false){
+export function game(seed,benchmark,duo=false,pressure=false){
+  const prep=pressure?250:150,end=prep+300
   const {w,center}=layout(seed,11)
   if(benchmark)slit(w,seed)
   if(duo){
     w.actors[2].x=-1.75
     w.actors.push({...w.actors[2],id:3,x:1.75})
   }
-  const engine=physics(w),seek=w.actors[2]
+  const engine=physics(w,pressure?1.15:1),seek=w.actors[2]
   if(w.pieces.some(p=>!(p.width>0&&p.depth>0)))throw Error("Missing physics dimensions")
   const motor=(a,p,v)=>{
     const x=p.x-a.x,z=p.z-a.z,k=Math.min(9,v/(Math.hypot(x,z)||1))
@@ -47,6 +49,9 @@ export function game(seed,benchmark,duo=false){
   const hunts=maps.map(map=>search(map,engine,motor,steering(map,center)))
   const hunt=hunts[0]
   let modes=[-1,-1]
+  function masks(){
+    return pressure?w.actors.slice(0,2).map(a=>+(duo&&visible(w,a,w.actors[3]))):[]
+  }
   function channel(){
     if(!duo)return []
     const peer=w.actors[3]
@@ -54,12 +59,12 @@ export function game(seed,benchmark,duo=false){
       (.75-.25*Math.cos(seek.heading-peer.heading))
     return [...hunts[1].observe(),...modes,coverage]
   }
-  let t=benchmark?150:0,previous=[[0,0,0,0],[0,0,0,0]]
+  let t=benchmark?prep:0,previous=[[0,0,0,0],[0,0,0,0]]
   const objects=[...w.pieces,...w.stones,...w.ramps]
   function observe(i){
     const a=w.actors[i],b=w.actors[1-i],p=engine.nearest(a)
     const rel=q=>[(q.x-a.x)/10,(q.z-a.z)/10]
-    const row=[a.x/10,a.z/10,...rel(b),...rel(seek),a.y/2,t/450,+(t>=150),
+    const row=[a.x/10,a.z/10,...rel(b),...(pressure&&!visible(w,a,seek)?[0,0]:rel(seek)),a.y/2,t/end,+(t>=prep),
       +!!a.held,+!!b.held,+!!w.fountain,...previous[1-i],...engine.legal(a).map(Number)]
     for(const q of objects){
       row.push(...rel(q),Math.sin(q.yaw),Math.cos(q.yaw),q.width/5,
@@ -102,10 +107,10 @@ export function game(seed,benchmark,duo=false){
     }
     return grabs
   }
-  const sim={w,prep:150,end:450,get t(){return t},visible:false,control,step(){
-    if(t>=150)hunts.forEach((h,i)=>{inputs[2+i]=h.move(t,()=>flood(maps[i]))})
+  const sim={w,prep,end,get t(){return t},visible:false,control,step(){
+    if(t>=prep)hunts.forEach((h,i)=>{inputs[2+i]=h.move(t,()=>flood(maps[i]))})
     engine.step(.1,inputs)
-    sim.visible=t>=150&&teamSight(hunts)
+    sim.visible=t>=prep&&teamSight(hunts)
     t++
   }}
   function run(actions,mode){
@@ -115,8 +120,8 @@ export function game(seed,benchmark,duo=false){
       sim.step()
       seen+=+sim.visible
     }
-    return [seen,grabs,joins()-before,+(t===150&&maps.every(map=>flood(map,.2).closed)),...hunt.observe(),
-      ...(!benchmark&&t<450?[...observe(0),...observe(1)]:duo?Array(298).fill(0):[]),...channel()]
+    return [seen,grabs,joins()-before,+(t===prep&&maps.every(map=>flood(map,.2).closed)),...hunt.observe(),
+      ...(!benchmark&&t<end?[...observe(0),...observe(1)]:duo?Array(298).fill(0):[]),...channel(),...masks()]
   }
-  return {sim,run,initial:()=>[0,0,0,0,...hunt.observe(),...(!benchmark?[...observe(0),...observe(1)]:[]),...channel()]}
+  return {sim,run,initial:()=>[0,0,0,0,...hunt.observe(),...(!benchmark?[...observe(0),...observe(1)]:[]),...channel(),...masks()]}
 }

@@ -69,7 +69,7 @@ function joins(p,pieces){
 
 // One isolated simulation per arena. Inputs are velocities in world units/s,
 // plus a signed turn command. A grab persists across calls until released.
-export function physics(world){
+export function physics(world,seekerScale=1){
   const engine=Engine.create({gravity:{x:0,y:0,scale:0},positionIterations:10,velocityIterations:8})
   const bodies=new Map(),grips=new Map(),staticWalls=new Map()
   const ramps=world.ramps??[]
@@ -206,7 +206,7 @@ export function physics(world){
       if(a.found)continue
       const cmd=inputs[a.id]??{}, b=bodies.get(a)
       const x=cmd.x||0,z=cmd.z||0
-      const k=scale/60/Math.max(1,Math.hypot(x,z)/5.4)
+      const k=scale/60/Math.max(1,Math.hypot(x,z)/5.4)*(a.team==='orange'?seekerScale:1)
       const velocity=Body.getVelocity(b)
       Body.setVelocity(b,{x:velocity.x*.83+x*k*.17,y:velocity.y*.83+z*k*.17})
       if(a.held){
