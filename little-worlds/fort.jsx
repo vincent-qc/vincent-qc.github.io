@@ -143,7 +143,7 @@ function Arena({weights}){
     if(preview)setupPreview()
     // Geometry uses the canonical dimensions. A randomized world may already
     // have exchanged width and depth to describe its rotated collision box.
-    const objects=furniture(g,building?Array.from({length:isQuad?8:5},()=>({w:5,d:.8})):create().pieces)
+    const objects=furniture(g,building?Array.from({length:isQuad?8:5},()=>({w:5,d:isQuad ? .95 : .8})):create().pieces)
     const updateStones=building?stoneWalls(g,isQuad?8:4):null
     function syncLayout(){
       updateStones?.(world.stones)

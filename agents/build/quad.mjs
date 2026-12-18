@@ -13,15 +13,15 @@ export function quadLayout(w,random){
     const vertical={x:sx*8,z:sz*(7.55-arm/2),yaw:Math.PI/2}
     const wall=pose=>w.stones.push({...pose,fixed:true,width:arm,depth:.95})
     const hedge=(pose,width)=>w.pieces.push({...pose,lightweight:true,width,w:width,
-      depth:.8,d:.8,angle:0,lock:null,held:null,stair:false})
+      depth:.95,d:.95,angle:0,lock:null,held:null,stair:false})
     const kind=Math.floor(random()*3)
     if(kind===0){
       wall(horizontal)
       wall(vertical)
     }else if(kind===1){
       // Two movable rows framing the same patch of lawn.
-      for(const z of [2.94,7.55]){
-        hedge({x:sx*5.45,z:sz*z,yaw:0},3.6+random()*.65)
+      for(const z of [3.02,7.55]){
+        hedge({x:sx*5.45,z:sz*z,yaw:0},arm)
       }
     }else{
       const along=random()<.5

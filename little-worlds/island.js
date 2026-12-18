@@ -125,11 +125,16 @@ function foliage(g,length,h,w){
   }
 }
 
-function hedge(g,length){
-  const h=height,w=.8
+function hedge(g,length,w){
+  const h=height
   box(g,'#b18152',0,.14,0,length-.04,.28,w-.04,.055)
-  box(g,'#488159',0,h*.48,0,length-.015,h*.81,w,.14)
-  box(g,'#6ba357',0,h*.83,0,length-.012,h*.34,w,.15)
+  if(w===.95){
+    box(g,'#488159',0,.9,0,length,1.32,w,.06)
+    box(g,'#6ba357',0,h-.12,0,length+.06,.24,w+.11,.056)
+  }else{
+    box(g,'#488159',0,h*.48,0,length-.015,h*.81,w,.14)
+    box(g,'#6ba357',0,h*.83,0,length-.012,h*.34,w,.15)
+  }
   foliage(g,length,h,w)
   for(const x of [-1,1])for(const z of [-1,1])
     lowBox(g,'#efc179',x*(length/2-.24),.145,z*(w/2-.01),.12,.23,.05)
@@ -137,7 +142,7 @@ function hedge(g,length){
 
 // A closed rounded square with a hole keeps the crown continuous at every turn.
 function perimeter(g){
-  const width=.94
+  const width=.95
   function outline(path,s,r){
     path.moveTo(-s+r,-s)
     path.lineTo(s-r,-s);path.quadraticCurveTo(s,-s,s,-s+r)
@@ -146,10 +151,10 @@ function perimeter(g){
     path.lineTo(-s,-s+r);path.quadraticCurveTo(-s,-s,-s+r,-s)
     return path
   }
-  const bevel=.11
-  const shape=outline(new T.Shape(),limit+width-bevel,1.05)
-  shape.holes.push(outline(new T.Path(),limit+bevel,.33))
-  for(const [bottom,top,color] of [[0,1.04,'#387957'],[.82,1.24,'#549963']]){
+  const bevel=.055
+  const shape=outline(new T.Shape(),limit+width-bevel,.57)
+  shape.holes.push(outline(new T.Path(),limit+bevel,.16))
+  for(const [bottom,top,color] of [[0,1.01,'#387957'],[1,1.24,'#549963']]){
     const geo=new T.ExtrudeGeometry(shape,{depth:top-bottom-2*bevel,curveSegments:6,
       bevelSize:bevel,bevelThickness:bevel,bevelSegments:3})
     geo.rotateX(-Math.PI/2)
@@ -193,7 +198,7 @@ export function furniture(parent,pieces){
     const shape=group(root)
     if(p.stair)staircase(shape)
     else{
-      hedge(shape,Math.max(p.w,p.d))
+      hedge(shape,Math.max(p.w,p.d),Math.min(p.w,p.d))
       if(p.d>p.w)shape.rotation.y=Math.PI/2
     }
     batch(root)
