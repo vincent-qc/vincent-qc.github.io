@@ -90,3 +90,30 @@ export function recovery(w, engine) {
     return track.escape
   }
 }
+
+// Measure progress toward the task, independently of the contact-jitter watchdog.
+// Keep the high-water mark through retries, so walking in circles cannot reset it.
+export function progressWatch() {
+  const records = new Map(),
+    blocked = new Map()
+  return {
+    blocked: (key, t) => t < (blocked.get(key) ?? 0),
+    update(key, t, remaining, stage) {
+      let prev = records.get(key)
+      if (
+        !prev ||
+        t - prev.last > 10 ||
+        stage > prev.stage ||
+        (stage === prev.stage && remaining < prev.best - 0.28)
+      ) {
+        records.set(key, { stage, best: remaining, since: t, last: t })
+        return false
+      }
+      prev.last = t
+      if (t - prev.since < 30) return false
+      blocked.set(key, t + 35)
+      records.delete(key)
+      return true
+    },
+  }
+}

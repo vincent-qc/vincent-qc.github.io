@@ -6,7 +6,9 @@ import { rng } from '../game.mjs'
 import { flood, layout } from './arena.mjs'
 import { construction } from './construction.mjs'
 import { yawError } from './placement.mjs'
-import { escapes, route, quarry, recovery } from './quad_skills.mjs'
+import { maxGap } from './relative.mjs'
+import { joinGoal } from './quad_joins.mjs'
+import { progressWatch, escapes, route, quarry, recovery } from './quad_skills.mjs'
 import { shelter } from './search.mjs'
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
@@ -134,6 +136,10 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
     ],
     logs = training ? [[], []] : []
   const score = { closed: 0, found: 0, locks: 0, breach: 0, hidden: 0, fit: 0, ramps: 0 }
+  const watches = w.actors.map(() => progressWatch())
+  score.replans = 0
+  const claims = new Map()
+  const key = (p, slot) => 'build:' + w.pieces.indexOf(p) + ':' + slot
   let t = 0,
     quality = 0,
     highest = 0,
@@ -158,11 +164,19 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
       )
         continue
       for (const [slot, goal] of goals.entries()) {
-        if (peer?.goal === goal || w.pieces.some((q) => q.lock && error(q, goal) < 0.65)) continue
-        const e = error(p, goal)
+        if (
+          peer?.goal?.slot === goal.slot ||
+          claims.has(goal.slot) ||
+          watches[a.id].blocked(key(p, goal.slot), t) ||
+          w.pieces.some((q) => q.lock && error(q, goal) < 0.65)
+        )
+          continue
+        const resolved = randomMap ? joinGoal(w, center, p, goal) : goal
+        const e = error(p, resolved)
         list.push({
           p,
-          goal,
+          goal: resolved,
+          face: goal,
           action: slot + 2,
           f: [
             1,
@@ -180,7 +194,7 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
           ],
         })
       }
-      if (randomMap && fitError(p, j) > 1.15) continue
+      if (randomMap && (fitError(p, j) > 0.35 || watches[a.id].blocked(key(p, -1), t))) continue
       list.push({
         p,
         goal: p,
@@ -189,7 +203,29 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
       })
     }
     list.push({ idle: true, f: Array(12).fill(0) })
-    return { ...decide(list, weights[0], rand, temp, logs[0], t), until: t + 55 }
+    // Prefer a bridge. Otherwise shortlist attachments by how much of
+    // the largest remaining opening the proposed placement covers.
+    let choices = list
+    if (randomMap) {
+      const attachments = list.filter((o) => o.goal?.contacts && D(o.p, a) < 14 && D(o.p, o.goal) < 13)
+      if (attachments.length) {
+        const most = Math.max(...attachments.map((o) => o.goal.contacts))
+        const best = attachments.filter((o) => o.goal.contacts === most)
+        for (const o of best) {
+          const pieces = w.pieces.map((p) => (p === o.p ? { ...p, ...o.goal, lock: 'blue' } : p))
+          o.gap =
+            maxGap({ ...w, pieces }, center) +
+            0.22 * D(a, o.p) +
+            0.26 * D(o.p, o.goal) +
+            1.2 * Math.abs(yawError(o.p.yaw, o.goal.yaw))
+        }
+        const limit = Math.min(...best.map((o) => o.gap)) + 1.3
+        choices = best.filter((o) => o.gap <= limit)
+      }
+    }
+    const j = decide(choices, weights[0], rand, temp, logs[0], t)
+    if (randomMap && j.action) j.version = claims.size
+    return { ...j, until: t + 55 }
   }
   function builder(a) {
     let j = jobs[a.id]
@@ -199,6 +235,24 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
     }
     if (j.idle)
       return motor(a, { x: center.x + (a.id ? -1.2 : 1.2) * side, z: center.z + (a.id ? -0.6 : 0.6) })
+    if (randomMap && j.action && j.version !== claims.size) {
+      j.goal = joinGoal(w, center, j.p, j.face)
+      j.version = claims.size
+    }
+    if (
+      randomMap &&
+      watches[a.id].update(
+        key(j.p, j.goal.slot ?? -1),
+        t,
+        a.held ? error(j.p, j.goal) : D(a, j.p),
+        +!!a.held,
+      )
+    ) {
+      if (a.held) engine.release(a, undefined, false)
+      jobs[a.id] = null
+      score.replans++
+      return {}
+    }
     if (randomMap && j.action && !a.held && D(a, j.p) > 3.6) {
       if (!j.via || t % 5 === 0) {
         const p = j.p
@@ -208,7 +262,10 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
       return motor(a, j.via)
     }
     if (j.action && a.held && error(j.p, j.goal) < (randomMap ? 0.58 : 0.42)) {
-      if (engine.action(a, 'place', j.goal, j.p) === 'Locked') builders.add(a.id)
+      if (engine.action(a, 'place', j.goal, j.p) === 'Locked') {
+        builders.add(a.id)
+        if (randomMap) claims.set(j.goal.slot, j.p)
+      }
       jobs[a.id] = null
       return {}
     }
@@ -245,6 +302,7 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
     }
     const options = []
     points.forEach((p, k) => {
+      if (watches[a.id].blocked(k, t)) return
       if (k === 4 && (peer?.k === 4 || a.y > 0.1 || !rampTarget())) return
       const bearing = Math.cos(hint - Math.atan2(p.x - a.x, p.z - a.z))
       options.push({
@@ -263,6 +321,7 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
           ]),
       })
     })
+    if (!options.length) return { k: 3, p: target, until: t + 5, phase: 0 }
     const j = decide(options, weights[1], rand, temp, logs[1], t)
     return { ...j, until: t + (j.k === 4 ? 95 : 36), phase: 0 }
   }
@@ -307,6 +366,23 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
       if (a.held) engine.release(a, undefined, false)
       j = jobs[a.id] = attack(a)
     }
+    if (randomMap) {
+      const target = quarry(a, blue, red)
+      const remaining =
+        j.k !== 4
+          ? D(a, target)
+          : j.phase === 0
+            ? D(a, r)
+            : j.phase === 1
+              ? D(r, rampTarget() ?? center)
+              : -a.y
+      if (watches[a.id].update(j.k, t, remaining, j.phase)) {
+        if (a.held) engine.release(a, undefined, false)
+        jobs[a.id] = null
+        score.replans++
+        return {}
+      }
+    }
     if (j.k === 4) return ramp(a, j)
     if (t % 5 === 0 || !j.waypoint) {
       const map = { ...w, actors: [...blue, a] }
@@ -337,7 +413,8 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
     if (
       t < prep &&
       (w.pieces.every((p) => p.lock) ||
-        (randomMap && goals.every((g) => w.pieces.some((p) => p.lock && error(p, g) < 0.65))))
+        (randomMap &&
+          goals.every((g) => claims.has(g.slot) || w.pieces.some((p) => p.lock && error(p, g) < 0.65))))
     )
       prep = Math.min(prep, t + 14)
     if (t === prep) {
