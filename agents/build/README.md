@@ -2,7 +2,7 @@
 
 ## The Quad
 
-[Play the Quad](http://127.0.0.1:5188/?build=1211&layout=quad) uses stage 11. One random quadrant contains only a movable 45-degree timber wedge. Neither team can lock it. Each other quadrant draws a stone corner, two parallel hedges, or stone with a short hedge. Quad hedges are 0.95 units thick. The generator enforces two to six hedges, clear walks at spawn and an open approach.
+[Play the Quad](http://127.0.0.1:5188/?build=1211&layout=quad) uses stage 11. One random quadrant contains a movable 45-degree timber wedge alongside one full-length movable hedge. Neither team can lock it. Each other quadrant draws a stone corner, two parallel hedges, or stone with a short hedge. Quad hedges are 0.95 units thick. The generator enforces two to seven hedges and an open approach. A seeded coin flip adds a central fountain in half the layouts. The basin blocks travel and leaves sightlines open.
 
 During the ten-second setup the blue dragons select hedge jobs. The last two seconds are for finishing carries and taking cover. The orange dragon has thirty seconds to spot both hiders. A single clear sighting within 8.5 units counts. A found dragon lies down and becomes a static solid body. The remaining dragon can still seek cover. Finding both ends the round early. The viewer shows the search at triple speed.
 
@@ -22,7 +22,7 @@ node quad_eval.mjs placement quad 1500000 192
 node --test arena.test.mjs
 ```
 
-Training uses 160 updates of 96 rounds, beginning with seed 1210000. Selection compares snapshots every 20 updates against fixed opponents on 128 validation seeds from 1320000. It writes the selected pair to quad.json. Evaluation uses 192 disjoint seeds starting at 1450000. The original placement.json supplies the comparison hider or direct pursuit baseline when used as the seeker.
+The shipped weights and the measurements below predate the ramp-side hedge and optional fountain. Use revision e3ef9a0 to reproduce the original experiment. Training uses 160 updates of 96 rounds, beginning with seed 1210000. Selection compares snapshots every 20 updates against fixed opponents on 128 validation seeds from 1320000. It writes the selected pair to quad.json. Evaluation uses 192 disjoint seeds starting at 1450000. The original placement.json supplies the comparison hider or direct pursuit baseline when used as the seeker.
 
 The selected pair uses builder update 160 and seeker update 20. The viewer compares four build plans from the builder (one greedy and three seeded samples). It scores each at release using ground closure, connected ends and sampled sightlines. It never simulates future pursuit during selection. This took about 33 ms per round in local Node testing.
 

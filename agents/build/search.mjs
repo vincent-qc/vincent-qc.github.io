@@ -77,13 +77,14 @@ export function search(w,engine,motor,steer){
 export function shelter(w,center,actor){
   const seeker=w.actors[2]
   const solids=[...w.stones,...w.pieces,...w.ramps]
+  if(w.fountain)solids.push(w.fountain)
   const d=distance(actor,seeker)||1
   const dx=(seeker.x-actor.x)/d,dz=(seeker.z-actor.z)/d
   const eyes=[-1,0,1].map(i=>({x:actor.x+dx*6+i*dz*2,z:actor.z+dz*6-i*dx*2,y:0}))
   let best=Infinity,goal=actor
   const candidates=[actor]
   for(const p of solids){
-    if(p.stair||distance(actor,p)>6.5)continue
+    if(p.radius||p.stair||distance(actor,p)>6.5)continue
     const c=Math.cos(p.yaw),s=Math.sin(p.yaw),side=local(p,seeker).z>0?-1:1
     for(const u of [-.28,0,.28]){
       const x=u*p.width,z=side*(p.depth/2+1.21)

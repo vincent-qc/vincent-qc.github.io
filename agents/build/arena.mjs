@@ -1,5 +1,5 @@
 import {search,shelter} from './search.mjs'
-import {quadLayout} from './quad.mjs'
+import {quadLayout,basinRadius} from './quad.mjs'
 import {placements,yawError,gardenPlacements} from './placement.mjs'
 import {candidate} from './layouts.mjs'
 import {steering} from './steering.mjs'
@@ -52,11 +52,14 @@ function addStones(w,seed){
 export function layout(seed,stage){
   const random=rng(Math.imul(seed,2654435761)^8017)
   const range=(l,h)=>l+(h-l)*random()
+  // Draw once per seed so rejected garden layouts cannot skew the odds.
+  const fountain=stage===11&&rng(Math.imul(seed,2246822519)^41073)()<.5
   for(let retry=0;retry<500;retry++){
     const w=create()
     w.actors.length=3
     w.pieces.length=0
     if(stage===11){
+      if(fountain)w.fountain={x:0,z:0,radius:basinRadius}
       const garden=quadLayout(w,random)
       if(w.pieces.length<2||flood(w,.2,false).closed)continue
       return garden
@@ -123,12 +126,14 @@ export function flood(w,cell=.5,lockedOnly=true){
       }
     }
   }
-  for(const a of w.actors)if(a.found){
-    const i=Math.round((a.x+10)/cell),j=Math.round((a.z+10)/cell),r=Math.ceil(2.3/cell)
+  function blockDisc(a,radius){
+    const i=Math.round((a.x+10)/cell),j=Math.round((a.z+10)/cell),r=Math.ceil(radius/cell)
     for(let z=Math.max(0,j-r);z<=Math.min(n-1,j+r);z++)
       for(let x=Math.max(0,i-r);x<=Math.min(n-1,i+r);x++)
-        if((x*cell-10-a.x)**2+(z*cell-10-a.z)**2<2.3**2)map[z*n+x]=-1
+        if((x*cell-10-a.x)**2+(z*cell-10-a.z)**2<radius**2)map[z*n+x]=-1
   }
+  if(w.fountain)blockDisc(w.fountain,w.fountain.radius+1.15)
+  for(const a of w.actors)if(a.found)blockDisc(a,2.3)
   function index(a){
     const i=Math.round((a.x+10)/cell),j=Math.round((a.z+10)/cell),at=j*n+i
     if(map[at]!==-1)return at

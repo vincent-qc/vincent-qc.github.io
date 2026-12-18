@@ -11,6 +11,7 @@ const headings=Array.from({length:24},(_,j)=>[Math.sin(j*Math.PI/12),Math.cos(j*
 export function steering(w,center){
   const [left,right,a]=w.actors
   const obstacles=[...buildings,...(w.stones??[]),...w.pieces]
+  if(w.fountain)obstacles.push(w.fountain)
   let vx=0,vz=0,target=null,angle=null,patrol=null
   return function steer(waypoint){
     const candidates=[left,right].filter(b=>!b.found&&visible(w,a,b))

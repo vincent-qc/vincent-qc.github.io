@@ -10,6 +10,7 @@ const point=(x,z)=>({x:x*scale,y:z*scale})
 // Three rotates about Y while the simulation rotates in the X/Z plane.
 export function local(p,a){
   const dx=a.x-p.x,dz=a.z-p.z,c=Math.cos(p.yaw),s=Math.sin(p.yaw)
+  if(p.radius)return {gap:Math.max(0,Math.hypot(dx,dz)-p.radius)}
   const x=dx*c-dz*s,z=dx*s+dz*c
   const u=clamp(x,p.width/2),v=clamp(z,p.depth/2)
   return {x,z,u,v,gap:Math.hypot(x-u,z-v)}
@@ -82,6 +83,10 @@ export function physics(world){
     add(box(0,sign*(limit+.89),26,2,rim))
     add(box(sign*(limit+1),0,2,26,{isStatic:true}))
     add(box(0,sign*(limit+1),26,2,{isStatic:true}))
+  }
+  if(world.fountain){
+    const {x,z,radius}=world.fountain
+    add(Bodies.circle(x*scale,z*scale,radius*scale,{isStatic:true}))
   }
   for(const p of world.stones??[]){
     const b=box(p.x,p.z,p.width,p.depth,{angle:-p.yaw,isStatic:true})

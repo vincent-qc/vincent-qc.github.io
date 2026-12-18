@@ -31,9 +31,9 @@ class Worlds(Pool):
             req={k:v[i*n:(i+1)*n] if isinstance(v,list) else v for k,v in kw.items()}
             p.stdin.write((json.dumps(req)+'\n').encode())
             p.stdin.flush()
-        buf=b''.join(p.stdout.read(212*4*n) for p in self.ps)
-        data=torch.from_numpy(np.frombuffer(buf,dtype=np.float32).copy()).view(N,212)
-        return data[:,4:196].reshape(N,2,6,16),data[:,196:],data[:,:4]
+        buf=b''.join(p.stdout.read(244*4*n) for p in self.ps)
+        data=torch.from_numpy(np.frombuffer(buf,dtype=np.float32).copy()).view(N,244)
+        return data[:,4:228].reshape(N,2,7,16),data[:,228:],data[:,:4]
 
 def update(net,opt,history):
     x,a,old,v,r,mask=[torch.stack(z) for z in zip(*history)]

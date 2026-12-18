@@ -1,4 +1,4 @@
-import {courtyard} from './quad'
+import {courtyard,fountain} from './quad'
 import {layouts} from '../agents/build/layouts.mjs'
 import {builderRound} from '../agents/build/policy.mjs'
 import {openRound} from '../agents/recurrent/open-replay.mjs'
@@ -81,6 +81,7 @@ function Arena({weights}){
     batch(hall.current)
     const isQuad=building&&mode==="quad"
     island(g,isQuad)
+    const water=isQuad?fountain(g):null
     const updatePillars=isQuad?courtyard(g):null
     const abyss=shade(g,17,12)
     abyss.position.y=-14.2
@@ -252,6 +253,7 @@ function Arena({weights}){
         else script(world,time,dt)
         invalidate()
       }
+      water?.(time,!!world.fountain)
       const who=world.actors[selected]
       if(sim)for(const d of dragons)d.root.scale.setScalar(liveScale)
       const title=live||(preview&&!manual)?summary:manual?(time<until?message:(who.team==='blue'?'Hider ':'Seeker ')+(1+selected%2)+(who.held?' · Holding '+(who.held.stair?'stairs':'hedge'):'')):beats.findLast(([at])=>time>=at)[1]

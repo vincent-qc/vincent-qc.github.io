@@ -1,3 +1,4 @@
+import {basinRadius} from '../agents/build/quad.mjs'
 import * as T from 'three'
 import {group,box} from './models'
 import {batch} from './batch'
@@ -61,5 +62,51 @@ export function courtyard(parent){
     let i=0
     for(const [x,z] of ends.values())posts[i++].position.set(x,0,z)
     posts.forEach((post,j)=>{post.visible=j<i})
+  }
+}
+
+export function fountain(parent){
+  const root=group(parent)
+  const base=group(root)
+  function drum(r,y,h,c,n=32){
+    const m=new T.Mesh(new T.CylinderGeometry(r,r,h,n),new T.MeshStandardMaterial({color:c}))
+    m.position.y=y
+    base.add(m)
+  }
+  drum(2.21,.013,.026,'#caaf89')
+  drum(2.12,.031,.018,'#ebd6af')
+  drum(basinRadius,.12,.24,'#c89d73')
+  drum(1.48,.4,.38,'#e2bf8a')
+  drum(1.34,.604,.052,'#55c4c4')
+  for(let i=0;i<20;i++){
+    const a=i*Math.PI/10
+    const cap=box(base,i%3?'#ffe0ae':'#f4cd98',1.45*Math.sin(a),.635,1.45*Math.cos(a),.44,.2,.28,.048)
+    cap.rotation.y=a
+  }
+  drum(.43,.71,.16,'#b98b65',12)
+  drum(.26,.9,.28,'#f2c483',12)
+  drum(.47,1.08,.13,'#ffe1af',16)
+  drum(.41,1.16,.047,'#64d7d4',16)
+  batch(base)
+  const spray=new T.InstancedMesh(new T.SphereGeometry(1,7,5),new T.MeshStandardMaterial({color:'#a1f7f5'}),32)
+  const drop=new T.Object3D()
+  const ripple=new T.Mesh(new T.RingGeometry(.965,1,48),new T.MeshBasicMaterial({color:'#d1ffff',transparent:true}))
+  ripple.rotation.x=-Math.PI/2
+  ripple.position.y=.636
+  root.add(spray,ripple)
+  return (time,enabled)=>{
+    root.visible=enabled
+    if(!enabled)return
+    for(let i=0;i<32;i++){
+      const t=(time*1.24+(i%4)/4)%1,a=Math.floor(i/4)*Math.PI/4,r=.08+t*.89
+      drop.position.set(Math.sin(a)*r,1.18+1.89*t-2.44*t*t,Math.cos(a)*r)
+      drop.scale.set(.051,.073,.051)
+      drop.updateMatrix()
+      spray.setMatrixAt(i,drop.matrix)
+    }
+    spray.instanceMatrix.needsUpdate=true
+    const t=time*1.24%1
+    ripple.scale.setScalar(.88+.42*t)
+    ripple.material.opacity=.8*(1-t)
   }
 }

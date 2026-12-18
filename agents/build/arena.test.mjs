@@ -162,19 +162,26 @@ test('stone blocks sight and movement and is never a grab or lock target',()=>{
   assert.ok(!a.held&&!wall.lock)
 })
 
-test('Quad draws four valid gardens and always leaves the crossing clear',()=>{
+test('Quad pairs one hedge with the ramp and keeps all gardens off the paths',()=>{
   const counts=new Set()
   for(let seed=0;seed<500;seed++){
     const {w}=layout(seed,11)
     counts.add(w.pieces.length)
     assert.equal(w.actors.length,3)
-    assert.ok(w.pieces.length>=2&&w.pieces.length<=6)
+    assert.ok(w.pieces.length>=2&&w.pieces.length<=7)
     assert.equal(w.ramps.length,1)
     assert.ok(!flood(w,.2,false).closed)
     for(const sx of [-1,1])for(const sz of [-1,1]){
       const inside=p=>sx*p.x>0&&sz*p.z>0
       const walls=w.stones.filter(inside),hedges=w.pieces.filter(inside)
-      assert.equal(walls.length+hedges.length,inside(w.ramps[0])?0:2)
+      if(inside(w.ramps[0])){
+        assert.equal(walls.length,0)
+        assert.equal(hedges.length,1)
+        assert.equal(hedges[0].lock,null)
+        assert.ok(clearance(hedges[0],w.ramps[0])>1)
+        continue
+      }
+      assert.equal(walls.length+hedges.length,2)
       if(walls.length===2)assert.notEqual(walls[0].yaw,walls[1].yaw)
       if(hedges.length===1)assert.ok(hedges[0].width<=2.8)
       if(hedges.length===2)assert.ok(hedges.every(p=>p.width>=3.6))
@@ -186,13 +193,13 @@ test('Quad draws four valid gardens and always leaves the crossing clear',()=>{
       for(const q of w.pieces)if(q!==p)assert.ok(clearance(p,q)>0)
     }
   }
-  assert.deepEqual(counts,new Set([2,3,4,5,6]))
+  assert.deepEqual(counts,new Set([2,3,4,5,6,7]))
 })
 
 test('Quad policy and replay handle every hedge count',()=>{
   const params=JSON.parse(readFileSync(new URL('./quad.json',import.meta.url)))
   const seen=new Set()
-  for(let seed=0;seed<500&&seen.size<5;seed++){
+  for(let seed=0;seed<500&&seen.size<6;seed++){
     const round=builderRound(seed,params,11)
     const n=round.view.pieces.length
     if(seen.has(n))continue
@@ -201,12 +208,13 @@ test('Quad policy and replay handle every hedge count',()=>{
     round.sample(20)
     for(const p of round.view.pieces)assert.ok(Number.isFinite(p.x+p.z+p.yaw))
   }
-  assert.equal(seen.size,5)
+  assert.equal(seen.size,6)
 })
 
 test('the Quad wedge carries the seeker smoothly onto either wall type',()=>{
   for(const fixed of [true,false]){
     const {w}=layout(1202,11),r=w.ramps[0],a=w.actors[2]
+    delete w.fountain
     Object.assign(a,{x:0,z:3})
     Object.assign(r,{x:0,z:0,yaw:0})
     const landing={fixed,width:3.8,depth:.95,w:3.8,d:.95,x:0,z:-1.375,yaw:0,angle:0}
@@ -246,7 +254,7 @@ test('the wedge can be carried but never locked',()=>{
 
 test('a found hider stays fixed and solid when pushed from either side',()=>{
   const {w}=layout(1200,11)
-  w.stones=[];w.pieces=[];w.ramps=[]
+  w.stones=[];w.pieces=[];w.ramps=[];delete w.fountain
   const [first,other,seeker]=w.actors
   Object.assign(first,{x:0,z:0})
   Object.assign(other,{x:0,z:-4})
@@ -263,7 +271,7 @@ test('a found hider stays fixed and solid when pushed from either side',()=>{
 
 test('after a first sighting the seeker routes around the frozen hider to the next',()=>{
   const {w}=layout(1200,11)
-  w.stones=[];w.pieces=[];w.ramps=[]
+  w.stones=[];w.pieces=[];w.ramps=[];delete w.fountain
   const [first,other,seeker]=w.actors
   Object.assign(first,{x:0,z:0})
   Object.assign(other,{x:0,z:-6})
@@ -289,6 +297,7 @@ test('Quad end joins cap a small sight gap against stone without moving the wall
   const {w}=layout(1200,11)
   const p={x:-2.48,z:0,width:3.8,w:3.8,depth:.95,d:.95,yaw:0,angle:0,lightweight:true,lock:null}
   w.pieces=[p]
+  delete w.fountain
   w.ramps=[]
   w.stones=[{fixed:true,x:1.9,z:0,width:3.8,depth:.95,yaw:0}]
   const a=w.actors[0]
@@ -318,4 +327,21 @@ test('the replay preserves individual captures through the end of a round',()=>{
     }
   }
   assert.fail('No single-capture frame')
+})
+
+test('Quad fountain is seed-stable, blocks travel and leaves sight open',()=>{
+  const {w}=layout(1,11)
+  assert.deepEqual(w.fountain,layout(1,11).w.fountain)
+  assert.equal(w.fountain.radius,1.57)
+  assert.equal(layout(2,11).w.fountain,undefined)
+  const a=w.actors[2]
+  a.z=3
+  assert.ok(visible(w,a,{x:0,z:-3,y:0}))
+  assert.ok(!flood(w,.2).accessible({x:0,z:0}))
+  const sim=physics(w)
+  for(let i=0;i<15;i++){
+    sim.step(.1,{2:{z:-5}})
+    assert.ok(Math.hypot(a.x,a.z)>2.65)
+  }
+  assert.ok(flood(layout(2,11).w,.2).accessible({x:0,z:0}))
 })
