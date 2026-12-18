@@ -1,6 +1,6 @@
 // Positions and long axes are drawn in world coordinates or in a rotated
 // local frame. The shared placement pass rejects conflicts with the island.
-export const layouts={5:'Ring',6:'Scattered',7:'Parallel rows',8:'Hall frontage',9:'Clusters',10:'Cross lanes'}
+export const layouts={5:'Ring',6:'Scattered',7:'Parallel rows',8:'Hall frontage',9:'Clusters',10:'Cross lanes',11:'The Quad'}
 export function candidate(stage,i,range,center,rot){
   const sign=i%2?1:-1
   let u,v,angle,width=range(3.6,7.8)

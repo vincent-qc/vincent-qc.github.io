@@ -11,6 +11,7 @@ export function local(p,a){
   const dx=a.x-p.x,dz=a.z-p.z,c=Math.cos(p.yaw),s=Math.sin(p.yaw)
   const x=dx*c-dz*s,z=dx*s+dz*c
   const u=clamp(x,p.width/2),v=clamp(z,p.depth/2)
+  if(p.radius)return {x,z,u,v,gap:Math.max(0,Math.hypot(x,z)-p.radius)}
   return {x,z,u,v,gap:Math.hypot(x-u,z-v)}
 }
 function surface(p,q){
@@ -74,7 +75,10 @@ export function physics(world){
     add(box(sign*(limit+1),0,2,26,{isStatic:true}))
     add(box(0,sign*(limit+1),26,2,{isStatic:true}))
   }
-  for(const p of world.stones??[])add(box(p.x,p.z,p.width,p.depth,{angle:-p.yaw,isStatic:true}))
+  for(const p of world.stones??[]){
+    if(p.radius)add(Bodies.circle(p.x*scale,p.z*scale,p.radius*scale,{isStatic:true}))
+    else add(box(p.x,p.z,p.width,p.depth,{angle:-p.yaw,isStatic:true}))
+  }
   for(const p of north)add(box(p.x,p.z,p.w,p.d,{isStatic:true}))
   for(const p of world.pieces){
     p.width=p.angle%2?p.d:p.w

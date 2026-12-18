@@ -1,3 +1,4 @@
+import {courtyard} from './quad'
 import {layouts} from '../agents/build/layouts.mjs'
 import {builderRound} from '../agents/build/policy.mjs'
 import {openRound} from '../agents/recurrent/open-replay.mjs'
@@ -32,7 +33,7 @@ function shade(parent,w,d){
 const query=new URLSearchParams(location.search)
 const liveScale=.98
 const building=query.has('build')
-const modes=['mixed','ring','scatter','rows','hall','clusters','lanes']
+const modes=['mixed','ring','scatter','rows','hall','clusters','lanes','quad']
 const layoutName=query.get('layout')||(query.has('scatter')?'scatter':'ring')
 const mode=modes.includes(layoutName)?layoutName:'ring'
 const stageFor=seed=>mode==='mixed'?6+Math.abs(Math.floor(seed))%5:4+modes.indexOf(mode)
@@ -78,7 +79,9 @@ function Arena({weights}){
       if(c)m.material.color.set(c)
     })
     batch(hall.current)
-    island(g)
+    const isQuad=building&&mode==="quad"
+    island(g,isQuad)
+    const water=isQuad?courtyard(g):null
     const abyss=shade(g,17,12)
     abyss.position.y=-14.2
     const params=query
@@ -141,7 +144,7 @@ function Arena({weights}){
     // Geometry uses the canonical dimensions. A randomized world may already
     // have exchanged width and depth to describe its rotated collision box.
     const objects=furniture(g,building?Array.from({length:5},()=>({w:5,d:.8})):create().pieces)
-    const updateStones=building?stoneWalls(g):null
+    const updateStones=building?stoneWalls(g,isQuad?8:4):null
     updateStones?.(world.stones)
     const dragons=world.actors.map(a=>dragon(g,a.id,shade,asset))
     for(const d of dragons)d.root.scale.setScalar(sim||live&&!legacy ? liveScale : 1.05)
@@ -243,6 +246,7 @@ function Arena({weights}){
         else script(world,time,dt)
         invalidate()
       }
+      water?.(time)
       const who=world.actors[selected]
       if(sim)for(const d of dragons)d.root.scale.setScalar(liveScale)
       const title=live||(preview&&!manual)?summary:manual?(time<until?message:(who.team==='blue'?'Hider ':'Seeker ')+(1+selected%2)+(who.held?' · Holding '+(who.held.stair?'stairs':'hedge'):'')):beats.findLast(([at])=>time>=at)[1]

@@ -159,3 +159,39 @@ test('stone blocks sight and movement and is never a grab or lock target',()=>{
   sim.action(a,'lock')
   assert.ok(!a.held&&!wall.lock)
 })
+
+test('Quad preserves its courtyard and starts with an open approach',()=>{
+  const fixed=layout(1225,11).w.stones
+  assert.equal(fixed.length,9)
+  const beds=new Set()
+  for(let seed=0;seed<100;seed++){
+    const {w}=layout(seed,11)
+    assert.deepEqual(w.stones,fixed)
+    assert.equal(w.actors.length,3)
+    assert.equal(w.pieces.length,5)
+    assert.ok(!flood(w,.2,false).closed)
+    beds.add(w.pieces.map(p=>[p.x,p.z].join(',')).sort().join(';'))
+    for(const p of w.pieces){
+      assert.equal(p.depth,.8)
+      assert.ok(!p.lock)
+      for(const a of w.actors)assert.ok(local(p,a).gap>=1.24)
+      for(const q of [...w.stones,...w.pieces])if(q!==p)assert.ok(clearance(p,q)>0)
+    }
+  }
+  assert.ok(beds.size>2)
+})
+
+test('fountain blocks travel but stays below eye level',()=>{
+  const {w}=layout(1225,11)
+  const a=w.actors[2]
+  Object.assign(a,{x:0,z:3})
+  assert.ok(visible(w,a,{x:0,z:-3,y:0}))
+  const sim=physics(w)
+  for(let i=0;i<15;i++){
+    sim.step(.1,{2:{z:-5}})
+    // The dragon can slide along the curved rim.
+    assert.ok(Math.hypot(a.x,a.z)>2.65)
+  }
+  assert.ok(Math.hypot(a.x,a.z)<2.8)
+  assert.ok(!flood(w,.2).accessible({x:0,z:0}))
+})

@@ -4,7 +4,7 @@ import {rng} from '../game.mjs'
 import {policy} from './policy.mjs'
 const [name='builder',n='32',base='600000',stages='456']=process.argv.slice(2)
 const net=['random','idle'].includes(name)?null:policy(JSON.parse(readFileSync(new URL(name+'.json',import.meta.url))))
-for(const stage of stages.includes(",")||stages==="10"?stages.split(","):stages){
+for(const stage of stages.includes(",")||["10","11"].includes(stages)?stages.split(","):stages){
   const stats=[]
   for(let i=0;i<Number(n);i++){
     const g=match(Number(base)+i,+stage)

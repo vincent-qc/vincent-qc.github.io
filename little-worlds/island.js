@@ -1,3 +1,4 @@
+import {walks} from './quad'
 import * as T from 'three'
 import {group,box} from './models'
 import {batch} from './batch'
@@ -82,7 +83,7 @@ function earth(g){
   batch(rim,false)
 }
 
-function lawn(g){
+function lawn(g,isQuad){
   const c=document.createElement('canvas')
   c.width=c.height=1536
   const ctx=c.getContext('2d')
@@ -105,6 +106,7 @@ function lawn(g){
     rect(x,z,.12,.11,i%3?'#fff8ce':'#edba52',.05)
     rect(x+.12,z+.08,.095,.09,'#fff6c6',.04)
   }
+  if(isQuad)walks(ctx)
   const map=new T.CanvasTexture(c)
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
@@ -130,10 +132,10 @@ function hedge(g,length,fixed){
     lowBox(g,'#efc179',x*(length/2-.24),.145,z*(w/2-.01),.12,.23,.05)
 }
 
-export function island(parent){
+export function island(parent,isQuad=false){
   seed=46
   earth(parent)
-  lawn(parent)
+  lawn(parent,isQuad)
   const border=group(parent)
   for(const side of [-1,1]){
     const strip=group(border,side*(limit+.47),0,0)
@@ -175,10 +177,10 @@ export function furniture(parent,pieces){
   })
 }
 
-// Reuse four batched sandstone meshes across resets. Scale only the long axis.
-export function stoneWalls(parent){
+// Reuse batched sandstone meshes across resets. Scale only the long axis.
+export function stoneWalls(parent,count=4){
   const colors=['#c7a27a','#e0bd92','#d5b28c','#e8caa0','#d8b990']
-  const roots=Array.from({length:4},(_,index)=>{
+  const roots=Array.from({length:count},(_,index)=>{
     const root=group(parent)
     lowBox(root,'#997b5f',0,.78,0,4.43,1.54,.85)
     for(let row=0;row<3;row++){
