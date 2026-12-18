@@ -109,10 +109,22 @@ test('release aligns nearly straight hedges with overlapping leaves',()=>{
   assert.equal(q.x,0)
   assert.equal(q.lock,'orange')
 })
-test('locking a corner aligns the outside edges and leaves no gap',()=>{
+test('locking in reach or in hand freezes the exact pose beside another wall',()=>{
+  for(const grab of [true,false]){
+    const {w,p,a}=jointScene(1.92,2.65,Math.PI/2+.09)
+    const sim=physics(w)
+    const pose=[p.x,p.z,p.yaw]
+    if(grab)assert.equal(sim.action(a,'grab'),'Holding')
+    assert.equal(sim.action(a,'lock'),'Locked')
+    sim.step(.5,{[a.id]:{x:-3,z:-3}})
+    assert.deepEqual([p.x,p.z,p.yaw],pose)
+    assert.equal(a.held,null)
+  }
+})
+test('assisted placement at a corner aligns the outside edges and leaves no gap',()=>{
   const {w,p,a}=jointScene(1.92,2.65,Math.PI/2+.09)
   const sim=physics(w)
-  assert.equal(sim.action(a,'lock'),'Locked')
+  assert.equal(sim.action(a,'place'),'Locked')
   assert.equal(p.yaw,Math.PI/2)
   assert.ok(Math.abs(p.x-1.8)<1e-8)
   assert.ok(Math.abs(p.z-2.49)<1e-8)
@@ -127,7 +139,7 @@ test('alignment respects rotated neighbors and works mid-face',()=>{
   }
   p.yaw+=.4
   const sim=physics(w)
-  assert.equal(sim.action(a,'lock'),'Locked')
+  assert.equal(sim.action(a,'place'),'Locked')
   const pose=local(q,p)
   assert.ok(Math.abs(pose.x)<1e-6&&Math.abs(pose.z-2.49)<1e-6)
 })

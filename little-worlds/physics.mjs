@@ -134,14 +134,14 @@ export function physics(world){
     }
     return false
   }
-  function release(a,goal){
+  function release(a,goal,alignOnRelease=true){
     if(!a.held)return
     Composite.remove(engine.world,grips.get(a))
     grips.delete(a)
     const p=a.held
     bodies.get(p).frictionAir=freeDrag
     p.held=null;a.held=null
-    return align(p,goal)
+    return alignOnRelease&&align(p,goal)
   }
   function nearest(a){
     return a.held??pieces.filter(p=>!p.fixed&&local(p,a).gap<=1.45)
@@ -152,17 +152,20 @@ export function physics(world){
     return [true,!!(free&&a.y<=.05&&!world.actors.some(o=>local(p,o).gap===0)),
       !!a.held,!!(free||a.held)&&!p.wedge,!!p&&p.lock===a.team]
   }
-  function action(a,key,goal){
+  function action(a,key,goal,target){
     if(key==='grab'&&a.held)return release(a)?'Aligned':'Released'
-    const p=nearest(a)
+    const p=target??nearest(a)
+    if(target&&(!pieces.includes(p)||p.fixed||local(p,a).gap>1.45||a.held&&a.held!==p))return 'Out of reach'
     if(!p)return 'Move closer to a hedge or stairs'
     if(p.lock&&p.lock!==a.team)return 'Locked by the other team'
     if(p.held&&p.held!==a)return 'Already held'
     const b=bodies.get(p)
-    if(key==='lock'){
+    if(key==='lock'||key==='place'){
       if(p.wedge)return 'Ramps cannot lock'
-      if(a.held)release(a,goal)
-      else if(!p.lock)align(p,goal)
+      // Lock only changes mobility. Legacy policies have an assisted
+      // placement command that also lines up the hedge before locking.
+      if(a.held)release(a,goal,key==='place')
+      else if(!p.lock&&key==='place')align(p,goal)
       p.lock=p.lock?null:a.team
       Body.setVelocity(b,{x:0,y:0});Body.setAngularVelocity(b,0)
       Body.setStatic(b,!!p.lock)

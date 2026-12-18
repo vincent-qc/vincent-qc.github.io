@@ -7,22 +7,22 @@ const load=name=>JSON.parse(readFileSync(new URL(name+'.json',import.meta.url)))
 const build=policy(load(builder)),seek=pursuit(load(hunter))
 const stats=[]
 for(let i=0;i<+n;i++){
-  const seed=+base+i,g=match(seed,11)
+  const seed=+base+i,g=match(seed,11,build.learnLocks)
   const start=performance.now()
   const plan=mode==='plan'?planQuad(seed,build):null
   const latency=performance.now()-start
-  for(let t=0;t<100;t++){
+  for(let t=0;t<g.prep;t++){
     if(t%20===0)g.choose(plan?.[t/20]??(build.team?teamActions(g,build):[0,1].map(id=>build(g.observe(id)))),build.team?priority(g):0)
     g.step()
   }
   const f=flood(g.w,.2),leak=g.exposure(f),joins=g.joins()
-  let first=400
-  while(g.t<400&&g.found<2){
-    if((g.t-100)%30===0)g.hunt.choose(seek(g.hunt.observe()))
+  let first=g.end
+  while(g.t<g.end&&g.found<2){
+    if((g.t-g.prep)%30===0)g.hunt.choose(seek(g.hunt.observe()))
     g.step()
     if(g.found)first=Math.min(first,g.t)
   }
-  stats.push({seed,fountain:!!g.w.fountain,latency,leak,joins,closed:+f.closed,found:g.found,survival:g.hidden/300,first,last:g.t})
+  stats.push({seed,locks:g.locks,unlocks:g.unlocks,fountain:!!g.w.fountain,latency,leak,joins,closed:+f.closed,found:g.found,survival:g.hidden/300,first,last:g.t})
 }
 const avg=k=>stats.reduce((s,r)=>s+r[k],0)/stats.length
 function captures(rows){
@@ -30,5 +30,5 @@ function captures(rows){
   return {rounds:rows.length,first:first.length,both:both.length,
     delay:both.reduce((s,r)=>s+r.last-r.first,0)/(10*both.length)}
 }
-console.log(JSON.stringify({builder,hunter,captures:captures(stats),wet:captures(stats.filter(r=>r.fountain)),dry:captures(stats.filter(r=>!r.fountain)),...Object.fromEntries(['latency','leak','joins','closed','found','survival'].map(k=>[k,avg(k)])),
+console.log(JSON.stringify({builder,hunter,captures:captures(stats),wet:captures(stats.filter(r=>r.fountain)),dry:captures(stats.filter(r=>!r.fountain)),...Object.fromEntries(['locks','unlocks','latency','leak','joins','closed','found','survival'].map(k=>[k,avg(k)])),
   wins:stats.filter(r=>r.found<2).length,examples:stats.filter(r=>r.last-r.first>=50&&r.found===2).sort((a,b)=>(b.last-b.first)-(a.last-a.first)).slice(0,4),best:stats.sort((a,b)=>a.leak-b.leak)[0]}))

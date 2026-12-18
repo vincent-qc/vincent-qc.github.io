@@ -1,8 +1,9 @@
+import {decisionEnd} from './construction.mjs'
 import {period,dim,options} from './arena.mjs'
 
 export const teamDim=30,wait=42
 export const priority=g=>Math.floor(g.t/period)%2
-export const busy=(g,i)=>g.t>=80||!!g.w.actors[i].held
+export const busy=(g,i)=>g.t>=(g.tools?decisionEnd:80)||!!g.w.actors[i].held
 
 // The eight wall bits encode both axes in each quadrant, home garden first.
 export function teamView(g,i,peer=wait){
@@ -16,6 +17,7 @@ export function teamView(g,i,peer=wait){
     out.push(...row,...walls,Number(!!w.fountain),Number(job?.p===p),
       goal?(goal.x-a.x)/10:0,goal?(goal.z-a.z)/10:0,
       goal?Math.cos(2*(goal.yaw??job.p.yaw)):0,Math.sign(center.x))
+    if(g.tools)out.push(...g.tools.features(p,i,job))
   })
   return out
 }

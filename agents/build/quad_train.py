@@ -9,7 +9,8 @@ class Builders(Actor):
         att=(self.q(e)@self.k(e).transpose(-1,-2)/12**.5).masked_fill(keymask,-1e8)
         y=self.fc(torch.cat((e,att.softmax(-1)@e),-1)).tanh()
         avg=(y*valid).sum(-2)/valid.sum(-2)
-        scores=self.head(y).masked_fill(x[...,10:11]>0,-1e8)
+        illegal=x[...,38:44]==0 if x.size(-1)==44 else x[...,10:11]>0
+        scores=self.head(y).masked_fill(illegal,-1e8)
         return torch.cat((scores.flatten(-2),self.wait(avg)),-1),self.value(avg).squeeze(-1)
 
 class Seeker(nn.Module):

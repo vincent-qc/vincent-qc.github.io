@@ -1,3 +1,4 @@
+import {construction,setup,decisionEnd} from './construction.mjs'
 import {search,shelter} from './search.mjs'
 import {quadLayout,basinRadius} from './quad.mjs'
 import {placements,yawError,gardenPlacements} from './placement.mjs'
@@ -179,11 +180,13 @@ export function flood(w,cell=.5,lockedOnly=true){
 }
 
 export const dim=16,options=6
-export function match(seed,stage=6){
+export function match(seed,stage=6,learnLocks=false){
+  const prep=learnLocks?setup:100,end=prep+300
   const {w,center}=layout(seed,stage)
   const engine=physics(w),[left,right,seeker]=w.actors
+  const tools=learnLocks?construction(w,center,engine):null
   const blue=[left,right],task=[null,null]
-  const state={w,found:0,dir:0,t:0,hidden:0,closed:false,locks:0,moved:0}
+  const state={w,tools,prep,end,unlocks:0,found:0,dir:0,t:0,hidden:0,closed:false,locks:0,moved:0}
   // Sample plausible viewing positions reachable from outside. Only locked
   // pieces count for this shaping term so a loose wall cannot earn credit.
   function exposure(f){
@@ -211,7 +214,7 @@ export function match(seed,stage=6){
   }
   const potential=()=>{
     const f=flood(w)
-    return (f.closed?1:0)-2*exposure(f)+.38*joins()+f.length.reduce((s,d)=>s+Math.min(d,24)/96,0)
+    return (f.closed?(tools?3:1):0)-2*exposure(f)+.38*joins()+f.length.reduce((s,d)=>s+Math.min(d,24)/96,0)
   }
   const place=stage===11?gardenPlacements(center):placements(center,left,w.stones)
   const steer=steering(w,center)
@@ -228,6 +231,7 @@ export function match(seed,stage=6){
     return out
   }
   function proposal(i,id){
+    if(tools)return state.t<decisionEnd?tools.proposal(i,id):null
     if(blue[i].held)return task[i]
     if(stage===11&&state.t>=80)return null
     const p=w.pieces[Math.floor(id/options)]
@@ -236,7 +240,7 @@ export function match(seed,stage=6){
     return {p,goal:{x:p.x+d.x*amount,z:p.z+d.z*amount},start:{x:p.x,z:p.z},amount,since:state.t}
   }
   function resolve(job,id,reserved){
-    if(!job||job.p.held||id%options<4)return job
+    if(tools||!job||job.p.held||id%options<4)return job
     const goal=place(job.p,w.pieces,reserved,id%options-4)
     if(goal)job.goal=goal
     else if(stage===11)return null
@@ -251,6 +255,11 @@ export function match(seed,stage=6){
       const p=task[0].p
       task[dist(left,p)>dist(right,p)?0:1]=null
     }
+    if(tools){
+      const slot=task[first]?.goal.slot
+      if(slot!==undefined&&task[1-first]?.goal.slot===slot)task[1-first]=null
+      return
+    }
     let reserved=task.find(job=>job?.p.held)?.goal
     for(const i of [first,1-first]){
       task[i]=resolve(task[i],actions[i],reserved)
@@ -264,6 +273,15 @@ export function match(seed,stage=6){
   }
   function builder(a,i){
     const job=task[i]
+    if(tools){
+      if(!job)return state.t>=decisionEnd?hide(a):motor(a,{x:center.x+(i?1.26:-1.26),z:center.z},4.2)
+      const result=tools.move(a,job,motor,state.t%period===period-1)
+      if(typeof result!=='string')return result
+      if(result==='Locked')state.locks++
+      if(result==='Unlocked')state.unlocks++
+      task[i]=null
+      return {}
+    }
     if(!job&&stage===11&&state.t>=80)return hide(a)
     if(!job)return motor(a,{x:center.x+(i?1.4:-1.4),z:center.z},3.7)
     const {p,goal,start,amount}=job
@@ -279,7 +297,7 @@ export function match(seed,stage=6){
     const extend=goal.yaw!==undefined&&a.held&&state.t-job.since<period&&
       state.t<prep-1&&(dist(p,goal)>.85||Math.abs(error)>.32)
     if(ready&&(!amount||arrived||(state.t%period===period-1&&!extend))){
-      if(engine.action(a,'lock',goal)==='Locked'){
+      if(engine.action(a,'place',goal)==='Locked'){
         state.locks++
         if(dist(p,start)>.65)state.moved++
       }
@@ -315,7 +333,7 @@ export function match(seed,stage=6){
   }
   function build(actions,weight,first=0){
     choose(actions,first)
-    for(let j=0;j<period;j++)step()
+    for(let j=0;j<period&&state.t<prep;j++)step()
     const next=potential()
     const reward=weight*(next-prior)
     prior=next

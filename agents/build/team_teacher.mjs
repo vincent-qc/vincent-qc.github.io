@@ -1,8 +1,7 @@
 import {match,layout,flood} from './arena.mjs'
-import {policy} from './policy.mjs'
+import {lockDim} from './construction.mjs'
 import {rng} from '../game.mjs'
-import {teamView,teamDim,busy,priority,wait} from './team.mjs'
-import {readFileSync} from 'node:fs'
+import {teamView,busy,priority,wait} from './team.mjs'
 
 function key({w,center}){
   let id=String(+!!w.fountain)+Math.sign(center.x)
@@ -22,39 +21,37 @@ if(process.argv[2]==='seeds'){
   if(sets[1].size!==756)throw Error('incomplete coverage')
   console.log(JSON.stringify(sets.flatMap(m=>[...m.values()])))
 }else{
-  const act=policy(JSON.parse(readFileSync(new URL('./fountain.json',import.meta.url))))
   for(const seed of JSON.parse(process.argv[2])){
     const random=rng(seed^13571)
     let best
-    for(let trial=0;trial<10;trial++){
-      const g=match(seed,11),rows=[]
-      while(g.t<100){
+    for(let trial=0;trial<6;trial++){
+      const g=match(seed,11,true),rows=[]
+      while(g.t<g.prep){
         const first=priority(g),ids=[wait,wait]
         for(const i of [first,1-first]){
           if(busy(g,i))continue
-          const x=teamView(g,i,ids[1-i]),raw=g.observe(i),choices=[]
+          const x=teamView(g,i,ids[1-i])
+          let score=0
           for(let j=0;j<g.w.pieces.length;j++){
-            raw[j*16+10]=x[j*teamDim+10]
-            if(!raw[j*16+10])choices.push(j)
-          }
-          if(!choices.length)continue
-          let id=act(raw,trial?random:null)
-          const peer=g.intent(1-i,ids[1-i])
-          if(trial>=4){
-            const rank=trial%2
-            let cost=Infinity
-            for(const j of choices){
-              const p=g.w.pieces[j],goal=g.intent(i,j*6+4+rank)?.goal
-              if(!goal||goal.slot===peer?.goal.slot)continue
-              const d=raw[j*16+2]*10+Math.hypot(goal.x-p.x,goal.z-p.z)+Math.abs(goal.yaw-p.yaw)+random()*(trial-4)
-              if(d<cost){cost=d;id=j*6+4+rank}
+            const row=x.slice(j*lockDim,(j+1)*lockDim)
+            const gap=row[30]*10,err=row[31]*10
+            for(let a=0;a<6;a++){
+              if(!row[38+a])continue
+              let value
+              if(a===0)value=err<.85?18-gap:err<1.65&&g.t>=60?10-gap:0
+              else if(a===1)value=err>1.1&&g.t<120?12-gap:0
+              else{
+                if(err<.85)continue
+                const d=row[30+a]*10
+                value=23-gap-.65*d+(a<4?2:0)+random()*trial
+              }
+              if(value>score){score=value;ids[i]=j*6+a}
             }
           }
-          ids[i]=id>=g.w.pieces.length*6||!g.intent(i,id)?wait:id
           rows.push([x,ids[i]])
         }
         g.choose(ids,first)
-        for(let j=0;j<20;j++)g.step()
+        for(let j=0;j<20&&g.t<g.prep;j++)g.step()
       }
       const paths=flood(g.w,.2),joins=g.joins(),closed=+paths.closed
       const score=3*closed+.42*joins-2*g.exposure(paths)

@@ -1,6 +1,7 @@
+import {lockDim} from './construction.mjs'
 import {teamDim,priority,teamActions} from './team.mjs'
 import {rng} from '../game.mjs'
-import {match,flood,options,period,prep,end} from './arena.mjs'
+import {match,flood,options,period} from './arena.mjs'
 import {affine} from '../recurrent/inference.mjs'
 
 export function policy(weights){
@@ -22,7 +23,8 @@ export function policy(weights){
       const context=e.map((_,j)=>rows.reduce((s,row,k)=>s+attention[k]*row[j]/sum,0))
       const y=fc([...e,...context]).map(Math.tanh)
       y.forEach((x,j)=>mean[j]+=x/rows.length)
-      scores.push(...(obs[i*dim+10]?Array(count).fill(-Infinity):head(y)))
+      if(dim===lockDim)scores.push(...head(y).map((score,j)=>obs[i*dim+38+j]?score:-Infinity))
+      else scores.push(...(obs[i*dim+10]?Array(count).fill(-Infinity):head(y)))
     })
     scores.push(wait(mean)[0])
     const max=Math.max(...scores)
@@ -34,7 +36,8 @@ export function policy(weights){
     }
     return Math.floor(id/count)*options+id%count
   }
-  act.team=dim===teamDim
+  act.learnLocks=dim===lockDim
+  act.team=dim===teamDim||act.learnLocks
   return act
 }
 
@@ -57,12 +60,12 @@ export function planQuad(seed,act){
   const random=rng(seed^739603)
   let best=-Infinity,plan
   for(let i=0;i<4;i++){
-    const g=match(seed,11),candidate=[]
-    while(g.t<prep){
+    const g=match(seed,11,act.learnLocks),candidate=[]
+    while(g.t<g.prep){
       const actions=act.team?teamActions(g,act,i?random:null):[0,1].map(id=>act(g.observe(id),i?random:null))
       candidate.push(actions)
       g.choose(actions,act.team?priority(g):0)
-      for(let j=0;j<period;j++)g.step()
+      for(let j=0;j<period&&g.t<g.prep;j++)g.step()
     }
     const paths=flood(g.w,.2)
     const score=(act.team?3:1)*Number(paths.closed)+(act.team ? .42 : .16)*g.joins()-2*g.exposure(paths)
@@ -72,21 +75,22 @@ export function planQuad(seed,act){
 }
 
 export function builderRound(seed,weights,stage){
-  const sim=match(seed,stage),act=policy(weights)
+  const act=policy(weights),sim=match(seed,stage,act.learnLocks)
+  const {prep,end}=sim,seconds=prep/10
   const plan=stage===11?planQuad(seed,act):null
   const pursue=pursuit(weights)
   const objects=w=>[...w.actors,...w.pieces,...(w.ramps??[])]
   const view=structuredClone(sim.w),src=objects(sim.w),dst=objects(view)
   const prev=src.map(x=>({...x}))
-  let finish=22
+  let finish=seconds+12
   function sample(time){
-    const frame=Math.min(end,time<=10?time*10:prep+30*(time-10))
+    const frame=Math.min(end,time<=seconds?time*10:prep+30*(time-seconds))
     while(sim.t<Math.ceil(frame)){
       src.forEach((o,i)=>Object.assign(prev[i],o))
       if(sim.t<prep&&sim.t%period===0)sim.choose(plan?.[sim.t/period]??[0,1].map(i=>act(sim.observe(i))),act.team?priority(sim):0)
       if(sim.t>=prep&&(sim.t-prep)%30===0)sim.hunt.choose(pursue(sim.hunt.observe()))
       sim.step()
-      if(sim.found===2)finish=Math.min(finish,10+(sim.t-prep)/30+2)
+      if(sim.found===2)finish=Math.min(finish,seconds+(sim.t-prep)/30+2)
     }
     const u=frame-sim.t+1
     dst.forEach((out,i)=>{

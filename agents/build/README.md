@@ -4,11 +4,15 @@
 
 [Play the Quad](http://127.0.0.1:5188/?build=6&layout=quad) uses stage 11. One random quadrant contains a movable 45-degree timber wedge alongside one full-length movable hedge. Neither team can lock it. Each other quadrant draws a stone corner, two parallel hedges, or stone with a short hedge. Quad hedges are 0.95 units thick. The generator enforces two to seven hedges and an open approach. A seeded coin flip adds a central fountain in half the layouts. The basin blocks travel and leaves sightlines open.
 
-During the ten-second setup the blue dragons select hedge jobs. The last two seconds are for finishing carries and taking cover. The orange dragon has thirty seconds to spot both hiders. A single clear sighting within 8.5 units counts. A found dragon lies down and becomes a static solid body. The remaining dragon can still seek cover. Finding both ends the round early. The viewer shows the search at triple speed.
+During the fifteen-second setup the blue dragons choose seven two-second jobs, then spend one second taking cover. The orange dragon has thirty seconds to spot both hiders. A single clear sighting within 8.5 units counts. A found dragon lies down and becomes a static solid body. The remaining dragon can still seek cover. Finding both ends the round early. The viewer shows the search at triple speed.
 
-### Coordinated Quad team
+### Learned locks
 
-[Watch the coordinated team](http://127.0.0.1:5188/?build=1850061&layout=quad) or append `&solo` for the previous checkpoint. Every two seconds the first hider proposes a job. The other observes its hedge, destination and orientation before choosing from the remaining pieces. Both then move together. Priority alternates. Eight wall flags describe the fixed geometry and another flag identifies the fountain.
+The coordinated policy chooses a hedge and one of six actions, or waits. Four carry actions aim at the front, inner, back and outer sides of the garden. The other actions lock or unlock an individual hedge. Carries release on arrival or timeout. Neither release nor lock snaps a hedge into place. Locking freezes the current pose. A teammate can unlock it within reach. Approach, grip within the middle 64% of the hedge, steering and taking cover still use controllers.
+
+The demo loads locks.json under the runtime name team.json. The source team.json retains the earlier ten-second policy for comparisons. Append `&solo` to run the earlier independent hiders.
+
+Every two seconds the first hider proposes a job. The other observes its hedge, destination and orientation before choosing from the remaining pieces. Both then move together. Priority alternates. Eight wall flags describe the fixed geometry and another flag identifies the fountain.
 
 Run from agents/build with the previous fountain.json as the fixed seeker and starting policy.
 
@@ -16,13 +20,13 @@ Run from agents/build with the previous fountain.json as the fixed seeker and st
 python team_demos.py
 python team_train.py
 python team_select.py
-node quad_eval.mjs team fountain 1850000 192 plan
-node quad_eval.mjs fountain fountain 1850000 192 plan
+node quad_eval.mjs locks fountain 1950000 192 plan
+node quad_eval.mjs team fountain 1950000 192 plan
 ```
 
-The teacher searches ten physics rollouts per seed, retaining the highest scoring build. Two seeds per discrete configuration cover 756 combinations of quadrant types, start side and fountain. Continuous lengths follow the generator. Of 1,512 demonstrations, 199 blocked both ground routes. Imitation weights successful closures and joins more heavily. PPO then trains both hiders with a shared reward for 60 batches of 96 rounds. Selection scores seven checkpoints on 96 separate layouts. The viewer still samples four builds, giving closure and joins more weight for the new team.
+The teacher compares six simulated plans per seed, with two seeds for each of 756 combinations of quadrant types, starting side and fountain. Short hedge lengths vary continuously. Of 1,512 demonstrations, 161 blocked both ground paths. Nine imitation epochs use 21,168 decisions, weighting closures, joins and rare unlocks more heavily. PPO runs 80 shared-reward batches of 96 rounds. Selection compares five checkpoints on 96 separate layouts. The viewer compares four construction plans without simulating the chase.
 
-On 192 test layouts, the coordinated version blocked both routes 30 times versus 17 previously. Mean joined endpoints fell from 0.54 to 0.48 and hider wins went from 11 to 10. A blocked route does not prevent a sighting through a gap or a ramp breach.
+Against the same seeker on seeds 1950000–1950191 the new hiders won 21 rounds and blocked both ground paths at release in 37. The earlier coordinated policy won 4 and blocked both in 32. Mean connected endpoints fell from 0.51 to 0.24. The new hiders unlocked once. These results compare the entire update, including the longer setup and revised grip controller.
 
 ### Previous Quad training
 

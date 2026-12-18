@@ -307,7 +307,7 @@ test('Quad end joins cap a small sight gap against stone without moving the wall
   const sim=physics(w)
   const eye={x:-.25,y:0,z:-3},target={x:-.25,y:0,z:3}
   assert.ok(visible(w,eye,target))
-  assert.equal(sim.action(a,'lock'),'Locked')
+  assert.equal(sim.action(a,'place'),'Locked')
   assert.equal(w.stones[0].x,1.9)
   assert.ok(!visible(w,eye,target))
 })
@@ -421,5 +421,73 @@ test('coordinated Quad plans never assign two hiders the same piece',async()=>{
     const plan=planQuad(seed,act)
     for(const [a,b] of plan)if(a!==42&&b!==42)assert.notEqual(Math.floor(a/6),Math.floor(b/6))
     assert.deepEqual(plan.at(-1),[42,42])
+  }
+})
+
+test('learned construction releases an unfinished carry without locking',()=>{
+  const g=match(1850061,11,true)
+  const p=g.w.pieces[3]
+  g.choose([42,20])
+  for(let i=0;i<16;i++)g.step()
+  assert.equal(p.held,g.w.actors[1])
+  assert.ok(Math.abs(local(p,p.held).x)<=.32*p.width)
+  for(let i=0;i<4;i++)g.step()
+  assert.equal(p.held,null)
+  assert.equal(p.lock,null)
+  assert.equal(g.locks,0)
+  assert.ok(Math.abs(p.z-g.tools.slots[0].z)>1)
+})
+
+test('lock, unlock and carry are separate legal commands',async()=>{
+  const {teamView}=await import('./team.mjs')
+  const g=match(6,11,true),p=g.w.pieces[0]
+  assert.deepEqual(teamView(g,0).slice(38,40),[1,0])
+  assert.deepEqual(teamView(g,1,0).slice(38,44),[0,0,0,0,0,0])
+  g.build([0,42],0)
+  assert.equal(p.lock,'blue')
+  assert.deepEqual(teamView(g,0).slice(38,44),[0,1,0,0,0,0])
+  assert.equal(g.intent(0,2),null)
+  g.build([1,42],0)
+  assert.equal(p.lock,null)
+  assert.equal(g.unlocks,1)
+  assert.ok(g.intent(0,2))
+  g.build([2,42],0)
+  assert.equal(p.lock,null)
+  assert.equal(g.locks,1)
+})
+
+test('the new setup lasts fifteen seconds and preserves thirty seconds of search',()=>{
+  const g=match(6,11,true)
+  for(let j=0;j<8;j++)g.build([42,42],0)
+  assert.equal(g.t,150)
+  assert.equal(g.t,g.prep)
+  assert.equal(g.end-g.t,300)
+  assert.equal(g.locks,0)
+  assert.equal(g.found,0)
+})
+
+test('deployed construction policy uses seven decisions and a cover interval',async()=>{
+  const {planQuad}=await import('./policy.mjs')
+  const params=JSON.parse(readFileSync(new URL('./locks.json',import.meta.url)))
+  const act=policy(params)
+  assert.ok(act.learnLocks)
+  for(const seed of [6,1850061,1950000]){
+    const g=match(seed,11,true),plan=planQuad(seed,act)
+    assert.equal(plan.length,8)
+    assert.deepEqual(plan.at(-1),[42,42])
+    for(const [t,ids] of plan.entries()){
+      const [a,b]=ids
+      if(a<42&&b<42)assert.notEqual(Math.floor(a/6),Math.floor(b/6))
+      const before=g.w.pieces.map(p=>p.lock)
+      g.build(ids,0,t%2)
+      g.w.pieces.forEach((p,j)=>{
+        if(p.lock!==before[j])assert.ok(ids.includes(j*6+(p.lock?0:1)))
+        assert.equal(p.held,null)
+      })
+    }
+    const round=builderRound(seed,params,11)
+    assert.equal(round.duration,27)
+    assert.match(round.sample(14.9),/^Building/)
+    assert.doesNotMatch(round.sample(15.1),/^Building/)
   }
 })
