@@ -6,7 +6,7 @@ import { rng } from '../game.mjs'
 import { flood, layout } from './arena.mjs'
 import { construction } from './construction.mjs'
 import { yawError } from './placement.mjs'
-import { escapes, route } from './quad_skills.mjs'
+import { escapes, route, quarry, recovery } from './quad_skills.mjs'
 import { shelter } from './search.mjs'
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
@@ -123,6 +123,7 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
   const { w, goals, center, side } = randomMap ? randomQuad(seed) : garden(rand, stage)
   const engine = physics(w, 1.15),
     tools = construction(w, center, engine)
+  const recover = randomMap ? recovery(w, engine) : (a, t, phase, jobs, drive) => drive(a)
   const blue = w.actors.slice(0, 2),
     red = w.actors.slice(2),
     r = w.ramps[0]
@@ -225,7 +226,7 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
     }
     return result
   }
-  // Each seeker receives an intermittent bearing, never a hidden target position.
+  // Full Quad uses current actor coordinates. Keep legacy corner checkpoints reproducible.
   const rampTarget = () =>
     randomMap
       ? w.pieces
@@ -236,15 +237,11 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
     const peer = jobs[5 - a.id],
       x = center.x,
       z = center.z
-    const target = blue.find((b) => !b.found)
-    const hint = Math.atan2(target.x - a.x, target.z - a.z) + (rand() - 0.5) * 0.4
+    const target = randomMap ? quarry(a, blue, red) : blue.find((b) => !b.found)
+    const hint = Math.atan2(target.x - a.x, target.z - a.z) + (randomMap ? 0 : (rand() - 0.5) * 0.4)
     const points = [{ x, z: z + 4.8 }, { x: x - side * 4.7, z }, { x: x + side * 4.7, z }, { x, z }, r]
     if (randomMap) {
-      const range = 6.5
-      points[3] = {
-        x: Math.max(-10.9, Math.min(10.9, a.x + Math.sin(hint) * range)),
-        z: Math.max(-10.9, Math.min(10.9, a.z + Math.cos(hint) * range)),
-      }
+      points[3] = target
     }
     const options = []
     points.forEach((p, k) => {
@@ -306,7 +303,7 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
   }
   function seek(a) {
     let j = jobs[a.id]
-    if (!j || t >= j.until || (j.k !== 4 && D(a, j.p) < 0.8)) {
+    if (!j || j.p.found || t >= j.until || (j.k !== 4 && D(a, j.p) < 0.8)) {
       if (a.held) engine.release(a, undefined, false)
       j = jobs[a.id] = attack(a)
     }
@@ -321,7 +318,7 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
     if (t >= prep + 350 || score.found === 2) return
     const inputs = {}
     if (t < prep) {
-      for (const a of blue) inputs[a.id] = builder(a)
+      for (const a of blue) inputs[a.id] = recover(a, t, 0, jobs, builder)
     } else {
       for (const a of blue)
         if (!a.found) {
@@ -331,9 +328,9 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
               randomMap && weights[0].length > 12
                 ? decide(escapes(w, a, red, center, blue[1 - a.id]), weights[0], rand, temp, logs[0], t)
                 : shelter({ ...w, actors: [...blue, nearest, red[3 - nearest.id]] }, center, a)
-          inputs[a.id] = motor(a, jobs[a.id], 3.9)
+          inputs[a.id] = recover(a, t, 1, jobs, () => motor(a, jobs[a.id], 3.9))
         }
-      for (const a of red) inputs[a.id] = seek(a)
+      for (const a of red) inputs[a.id] = recover(a, t, 1, jobs, seek)
     }
     engine.step(0.1, inputs)
     t++
@@ -368,9 +365,16 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
     red.forEach((a, i) => {
       highest = Math.max(highest, a.y)
       if (a.y >= height * 0.9) score.breach = 1
-      const gaze = randomMap && jobs[a.id].k === 3 ? jobs[a.id].p : center
+      const job = jobs[a.id]
+      // Knowledge guides navigation; vision still follows the chosen maneuver.
+      const gaze = randomMap && job?.k === 3 ? (quarry(a, blue, red) ?? center) : center
       const aim = Math.atan2(gaze.x - a.x, gaze.z - a.z)
-      if (!a.held) a.heading = aim + 0.36 * Math.sin(t * 0.15 + i)
+      if (!a.held) {
+        if (randomMap) {
+          const delta = Math.atan2(Math.sin(aim - a.heading), Math.cos(aim - a.heading))
+          a.heading += Math.max(-0.36, Math.min(0.36, delta))
+        } else a.heading = aim + 0.36 * Math.sin(t * 0.15 + i)
+      }
       blue.forEach((b, k) => {
         if (b.found) return
         const angle = Math.atan2(b.x - a.x, b.z - a.z) - a.heading
@@ -378,7 +382,7 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
         if (streak[i][k] >= 6) {
           engine.freeze(b)
           score.found++
-          jobs[a.id].until = t
+          if (jobs[a.id]) jobs[a.id].until = t
         }
       })
     })

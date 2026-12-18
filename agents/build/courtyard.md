@@ -31,8 +31,8 @@ Use that file as the standalone demo's team.json. Omit the seed with
 `/?build&layout=quad` for a new map on load.
 
 Hiders choose construction options and short dashes or holds. The escape
-features include distances and exposure to both seekers. Seekers get a noisy
-bearing at option selection and can investigate the garden, flank or use
+features include distances and exposure to both seekers. Seekers in the full Quad get an exact
+live target from both hider positions and can investigate the garden, flank or use
 the ramp. Placement, walking and ramp control use scripted motors.
 Run `node quad_showcase.mjs` for 80 paired trials and cross-play against the
 original policies. A moved hedge must finish locked near a goal after moving

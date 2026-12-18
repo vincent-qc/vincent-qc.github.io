@@ -57,7 +57,7 @@ test('random Quads vary the furniture while preserving four players and the prep
 
 test('trained full Quad pair coordinates placements and uses the ramp', () => {
   const pair = JSON.parse(readFileSync(new URL('./quad-tactics.json', import.meta.url)))
-  const round = builderRound(940018, pair, 11)
+  const round = builderRound(940037, pair, 11)
   let climb = 0
   for (let t = 0; t <= 250; t++) {
     round.sample(t / 10)
@@ -66,4 +66,37 @@ test('trained full Quad pair coordinates placements and uses the ramp', () => {
   assert.ok(round.view.pieces.filter((p) => p.lock).length >= 2)
   assert.ok(climb >= 1.62)
   assert.equal(round.view.actors.filter((a) => a.found).length, 2)
+})
+
+import { quarry, recovery } from './quad_skills.mjs'
+
+test('global assignment follows both hiders and switches after capture', () => {
+  const red = [
+    { id: 2, x: 10, z: 0 },
+    { id: 3, x: -10, z: 0 },
+  ]
+  const blue = [
+    { x: -8, z: 0 },
+    { x: 8, z: 0 },
+  ]
+  assert.equal(quarry(red[0], blue, red), blue[1])
+  assert.equal(quarry(red[1], blue, red), blue[0])
+  blue[1].found = true
+  assert.equal(quarry(red[0], blue, red), blue[0])
+})
+
+test('a blocked dragon releases its task and steers clear before replanning', () => {
+  const a = { x: 0, z: 0, id: 0, held: true }
+  const jobs = [{}]
+  const drive = () => ({ x: 0, z: 0 })
+  const recover = recovery(
+    { actors: [a], pieces: [], stones: [], ramps: [] },
+    { release: (b) => (b.held = false) },
+  )
+  for (let t = 0; t < 15; t++) recover(a, t, 0, jobs, drive)
+  const v = recover(a, 15, 0, jobs, drive)
+  assert.ok(Math.hypot(v.x, v.z) > 1)
+  assert.equal(jobs[0], null)
+  assert.equal(a.held, false)
+  assert.deepEqual(recover(a, 21, 0, jobs, drive), drive())
 })

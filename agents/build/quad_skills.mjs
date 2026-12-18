@@ -48,3 +48,45 @@ export function route(w, a, b) {
   const map = { ...w, actors: [w.actors[0], w.actors[1], a] }
   return flood(map, 0.55, false).waypoint(b) ?? b
 }
+
+// Assign the nearer seeker to each live target when the pair is split.
+export function quarry(a, blue, red) {
+  const live = blue.filter((b) => !b.found)
+  if (live.length < 2) return live[0]
+  const swap = d(red[0], live[1]) + d(red[1], live[0]) < d(red[0], live[0]) + d(red[1], live[1])
+  return live[(a.id - 2) ^ Number(swap)]
+}
+
+// Detect lack of net progress even when the physics engine reports contact jitter.
+export function recovery(w, engine) {
+  const tracks = w.actors.map(() => null)
+  return (a, t, phase, jobs, drive) => {
+    let track = tracks[a.id]
+    if (!track || track.phase !== phase) {
+      track = tracks[a.id] = { x: a.x, z: a.z, phase, since: t, retry: 0 }
+    }
+    if (t < track.retry) return track.escape
+    if (d(track, a) > 0.3) {
+      track.x = a.x
+      track.z = a.z
+      track.since = t
+    }
+    if (t - track.since < 15) return drive(a)
+    if (a.held) engine.release(a, undefined, false)
+    jobs[a.id] = null
+    const walls = [...w.pieces, ...w.stones, ...w.ramps]
+    const choices = routes.map(([dx, dz]) => {
+      const q = { x: a.x + dx * 1.55, z: a.z + dz * 1.55, y: 0 }
+      const clearance = Math.min(
+        12.5 - Math.max(Math.abs(q.x), Math.abs(q.z)),
+        ...walls.map((p) => local(p, q).gap),
+        ...w.actors.filter((b) => a !== b).map((b) => d(b, q) - 1.15),
+      )
+      return { x: dx * 2.7, z: dz * 2.7, score: clearance + (visible(w, a, q) ? 1 : 0) }
+    })
+    track.escape = choices.sort((a, b) => b.score - a.score)[0]
+    track.retry = t + 6
+    track.since = t
+    return track.escape
+  }
+}
