@@ -247,3 +247,11 @@ Run `python league.py` from this directory. The default 1,042 batches of 96 epis
 During training a sighting lasts one physics tick and never freezes a hider. Each 100 ms tick gives the seeker +1 if either hider is visible and −1 otherwise. The seeker selects a mode each second, including inspecting hedge tips. The construction policy receives the opposite mean score plus a small endpoint proximity bonus. The chase still uses the existing hider shelter controller. The closed metric is diagnostic only.
 
 The default run resumes from league-runs/visibility/latest.pt, including optimizers, random states and rival pool. Use a fresh --name for a separate experiment. Pair checkpoints need evaluation and recurrent browser inference before deployment. The viewer continues to use duel.json.
+
+### Direct manipulation experiment
+
+Run `python direct.py --episodes 500000` from this directory after generating the visibility league pair checkpoints. Training resumes from `league-runs/direct/latest.pt` automatically. Use a fresh `--name` for an independent run. Each batch has 80 randomized Quads. A rolling checkpoint saves after batch one and every ten batches. Pair snapshots save every 20,000 episodes.
+
+Both hiders use a shared GRU with separate state throughout setup and pursuit. Every half second each outputs continuous X and Z velocity and grip rotation, plus one legal interaction from idle, grab, release, lock or unlock. Release disables alignment. The hiders start from scratch. They observe nearby geometry, sampled ranges, previous teammate actions and the seeker position. They receive a shared visibility reward and a small change in endpoint proximity credit. There are no target poses or automatic locks.
+
+The existing recurrent seeker chooses a search mode once per second. Rank historical seekers by the fraction of ticks with a visible hider in 80 synthetic scenes with a single narrow opening. Vary gap width, offset and orientation while holding the two hiders stationary. Alternate current self-play with a uniform draw from the three highest ranked historical rivals. Re-evaluate the live seeker every 20,000 episodes for admission to the pool. These drills select opponents and are separate from training layouts. The browser demo remains on the prior checkpoint.
