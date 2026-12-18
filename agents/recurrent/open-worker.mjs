@@ -3,7 +3,7 @@ import {createInterface} from 'node:readline'
 let worlds
 for await(const line of createInterface({input:process.stdin})){
   const req=JSON.parse(line)
-  if(req.reset)worlds=req.reset.map(seed=>arena(seed))
+  if(req.reset)worlds=req.reset.map(seed=>arena(seed,!!req.antiCamp))
   const buf=Buffer.alloc(worlds.length*4*(size+1)*4)
   const arr=new Float32Array(buf.buffer,buf.byteOffset,buf.length/4)
   worlds.forEach((env,i)=>{

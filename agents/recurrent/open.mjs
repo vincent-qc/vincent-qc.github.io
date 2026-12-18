@@ -10,10 +10,10 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const clamp=x=>Math.max(-1,Math.min(1,x))
 const buildings=[{x:0,z:-10.2,width:9,depth:2.6,yaw:0},{x:0,z:-8.57,width:3.5,depth:2.14,yaw:0}]
 
-export function arena(seed){
+export function arena(seed,antiCamp=false){
   const game=episode(seed,5)
   const w=game.w,obstacles=[...w.pieces,...buildings]
-  const memory=w.actors.map(a=>({dx:0,dz:0,blocked:0,wait:0,seen:new Uint8Array(144),last:null}))
+  const memory=w.actors.map(a=>({dx:0,dz:0,blocked:0,wait:0,trail:[],seen:new Uint8Array(144),last:null}))
   function features(a,out,k=0){
     const m=memory[a.id],mate=w.actors[a.id^1],side=a.id<2?2:0
     const enemies=w.actors.slice(side,side+2).filter(b=>visible(w,a,b))
@@ -93,7 +93,12 @@ export function arena(seed){
       m.wait=idle?m.wait+1:0
       m.blocked=stopped&&d?m.blocked+1:0
       const cell=grid(a.x,a.z)
-      const bonus=m.seen[cell]?0:.16*fade
+      // A small displacement every step can still leave an agent circling
+      // one corner. Check a trailing window of six decisions (1.8 seconds).
+      m.trail.push(p)
+      if(m.trail.length>6)m.trail.shift()
+      const confined=antiCamp&&m.trail.length===6&&m.trail.every(q=>dist(q,a)<2)
+      const bonus=(m.seen[cell]?0:.16*fade)-(confined ? .12 : 0)
       m.seen[cell]=1
       rewards[a.id]=rewards[a.id]/substeps+bonus-(idle ? .012 : 0)-(m.blocked>=2 ? .09 : 0)
     }

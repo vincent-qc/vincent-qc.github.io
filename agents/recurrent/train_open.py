@@ -13,12 +13,13 @@ N,WORKERS,T,D=144,6,60,121
 
 
 class Pool:
-    def __init__(self):
+    def __init__(self,anti_camp=False):
+        self.anti_camp=anti_camp
         self.ps=[subprocess.Popen(['node','open-worker.mjs'],cwd=ROOT,stdin=subprocess.PIPE,stdout=subprocess.PIPE) for _ in range(WORKERS)]
     def run(self,data,fade=0,reset=False):
         batch=N//WORKERS
         for i,p in enumerate(self.ps):
-            req={'reset' if reset else 'a':data[i*batch:(i+1)*batch],'fade':fade}
+            req={'reset' if reset else 'a':data[i*batch:(i+1)*batch],'fade':fade,'antiCamp':self.anti_camp}
             p.stdin.write((json.dumps(req,separators=(',',':'))+'\n').encode())
             p.stdin.flush()
         raw=b''.join(p.stdout.read(batch*4*(D+1)*4) for p in self.ps)
