@@ -116,9 +116,13 @@ export function planQuad(seed,act){
 }
 
 export function builderRound(seed,weights,stage){
-  const act=policy(weights),sim=match(seed,stage,act.learnLocks,5,act.motor)
+  const records=weights.replays
+  const replay=records?.[((seed-1)%records.length+records.length)%records.length]
+  if(replay)seed=replay.seed
+  const act=policy(weights),sim=match(seed,stage,act.learnLocks,5,act.motor,!!replay)
+  let seen=0
   const {prep,end}=sim
-  const plan=stage===11?planQuad(seed,act):null
+  const plan=replay?.plan??(stage===11?planQuad(seed,act):null)
   const pursue=pursuit(weights)
   const objects=w=>[...w.actors,...w.pieces,...(w.ramps??[])]
   const view=structuredClone(sim.w),src=objects(sim.w),dst=objects(view)
@@ -129,8 +133,11 @@ export function builderRound(seed,weights,stage){
     while(sim.t<Math.ceil(frame)){
       src.forEach((o,i)=>Object.assign(prev[i],o))
       if(sim.t<prep&&sim.t%period===0)sim.choose(plan?.[sim.t/period]??[0,1].map(i=>act(sim.observe(i))),act.team?priority(sim):0)
-      if(sim.t>=prep&&(sim.t-prep)%30===0)sim.hunt.choose(pursue(sim.hunt.observe()))
+      if(replay&&sim.t>=prep){
+        if((sim.t-prep)%10===0)sim.hunt.choose(replay.hunt[(sim.t-prep)/10])
+      }else if(sim.t>=prep&&(sim.t-prep)%30===0)sim.hunt.choose(pursue(sim.hunt.observe()))
       sim.step()
+      if(replay&&sim.visible)seen++
       if(sim.found===2)finish=Math.min(finish,sim.t/10+2)
     }
     const u=frame-sim.t+1
@@ -147,6 +154,7 @@ export function builderRound(seed,weights,stage){
       }
     })
     if(sim.t<=prep)return 'Building · '+sim.w.pieces.filter(p=>p.lock).length+'/'+sim.w.pieces.length+' locked'
+    if(replay)return (sim.t>=end?'Round over':sim.visible?'Spotted':'Hidden')+' · '+Math.round(100*(1-seen/(sim.t-prep)))+'% hidden'
     if(sim.found===2)return 'Seeker wins · 2/2 found'
     if(sim.t>=end)return 'Hiders win · '+(2-sim.found)+' still hidden'
     return sim.found===1?'Seeking the second hider · 1/2 found':'Searching · 0/2 found'
