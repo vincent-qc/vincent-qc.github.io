@@ -1,3 +1,4 @@
+import {round} from '../agents/live.mjs'
 import * as T from 'three'
 import {createRoot} from 'react-dom/client'
 import {Canvas,useFrame,useLoader,useThree} from '@react-three/fiber'
@@ -61,7 +62,16 @@ function Arena(){
     island(g)
     const abyss=shade(g,17,12)
     abyss.position.y=-14.2
-    let world=create(),time=0,manual=false,selected=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches
+    const params=new URLSearchParams(location.search)
+    const live=params.has('agents')
+    let seed=Number(params.get('agents'))||Math.floor(Math.random()*1000000)
+    let match=live?round(seed):null,summary='Live · Hiders preparing'
+    if(live){
+      $('#agents').href='./'
+      $('#agents').textContent='Fort demo'
+      $('#mode').textContent='New layout'
+    }
+    let world=match?.view??create(),time=0,manual=false,selected=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches
     const objects=furniture(g,world.pieces)
     const dragons=world.actors.map(a=>dragon(g,a.id,shade,asset))
     const cursor=new T.Mesh(new T.RingGeometry(.78,.88,48),new T.MeshBasicMaterial({color:'#fff6b5',side:T.DoubleSide}))
@@ -70,7 +80,8 @@ function Arena(){
     const pressed=new Set()
     let message='',until=0
     function reset(){
-      world=create();time=0;until=0;pressed.clear()
+      if(live)match=round(seed)
+      world=match?.view??create();time=0;until=0;pressed.clear()
       dragons.forEach((d,i)=>{d.resetPose();d.root.rotation.y=world.actors[i].heading})
       gl.shadowMap.needsUpdate=true
       invalidate()
@@ -108,6 +119,7 @@ function Arena(){
     $('#pause').onclick=()=>pause(!paused)
     $('#reset').onclick=()=>{reset();pause(false)}
     $('#mode').onclick=()=>{
+      if(live){seed++;reset();pause(false);return}
       manual=!manual
       $('aside').hidden=!manual
       $('#mode').textContent=manual?'Watch demo':'Take control'
@@ -131,13 +143,15 @@ function Arena(){
       controls.update()
       if(!paused){
         time+=dt
-        if(!manual&&time>=26)reset()
+        if(live&&time>=match.duration){seed++;reset()}
+        if(!live&&!manual&&time>=26)reset()
         if(manual)input(dt)
+        else if(live)summary=match.sample(time)
         else script(world,time,dt)
         invalidate()
       }
       const who=world.actors[selected]
-      const title=manual?(time<until?message:(who.team==='blue'?'Hider ':'Seeker ')+(1+selected%2)+(who.held?' · Holding '+(who.held.stair?'stairs':'hedge'):'')):beats.findLast(([at])=>time>=at)[1]
+      const title=live?summary:manual?(time<until?message:(who.team==='blue'?'Hider ':'Seeker ')+(1+selected%2)+(who.held?' · Holding '+(who.held.stair?'stairs':'hedge'):'')):beats.findLast(([at])=>time>=at)[1]
       if($('#status').textContent!==title)$('#status').textContent=title
       world.pieces.forEach((p,i)=>{
         const {root,icon,locks}=objects[i]
@@ -162,7 +176,7 @@ function Arena(){
         d.root.position.set(a.x,y,a.z)
         d.heading=a.heading
         d.caught=!manual&&time>=23.2&&!d.seeker
-        d.pose(time,elapsed,a.speed,!manual&&time>=23.2&&d.seeker,!manual&&time<12.5&&d.seeker,!manual&&!d.seeker&&time>=12.3&&time<21)
+        d.pose(time,elapsed,a.speed,!manual&&time>=23.2&&d.seeker,!manual&&time<(live?2:12.5)&&d.seeker,!live&&!manual&&!d.seeker&&time>=12.3&&time<21)
         if(climbing){
           const tilt=.38*Math.cos(a.heading-climbing.angle*Math.PI/2)
           d.back.rotation.x+=tilt
