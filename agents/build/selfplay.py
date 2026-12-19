@@ -8,7 +8,7 @@ from torch import nn
 from torch.nn.utils.rnn import pad_sequence
 
 ROOT = Path(__file__).resolve().parent
-OUT = ROOT / "league-runs" / "plant"
+OUT = ROOT / "league-runs" / "plans"
 torch.set_num_threads(1)
 
 
@@ -71,7 +71,7 @@ def update(net, opt, games, team, bc):
                     (
                         obs,
                         entities + [[0.0] * 14] * (20 - len(entities)),
-                        options + [[0.0] * 24] * (32 - len(options)),
+                        options + [[0.0] * 24] * (40 - len(options)),
                         choice,
                         lp,
                         guide,
@@ -134,8 +134,7 @@ def train(args):
                 if i == 10:
                     opts = [torch.optim.Adam(n.parameters(), lr=0.0008) for n in nets]
                 cfg = dict(
-                    supplied=True,
-                    plant=True,
+                    plant=True, plans=True,
                     searchTicks=150,
                     models=[n.export() for n in nets],
                     train=True,
@@ -178,8 +177,7 @@ def train(args):
                         round(time.time() - start, 1),
                     )
                     config = dict(
-                        supplied=True,
-                        plant=True,
+                        plant=True, plans=True,
                         searchTicks=150,
                         models=[n.export() for n in nets],
                         shaping=0,

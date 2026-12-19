@@ -41,28 +41,24 @@ Climbing is measured by height and does not imply capture.
 
 ## Recurrent fort self-play
 
-From `agents/build`, run `python selfplay.py` with PyTorch and Node installed.
+From `agents/build`, run `python selfplay.py --steps 30` with PyTorch and Node.
 Six workers run the browser simulator. The first 240 rounds imitate heuristic
-choices. The next 1,776 rounds train both sides simultaneously with clipped
-PPO. Rollouts use per-dragon GRU states and a shared actor within each team.
-The value head also sees all four actor rows. The trainer checks the JavaScript
-log probabilities against PyTorch before each batch update. Only actor weights
-ship in `selfplay.json`. The selected checkpoint was `league-runs/plant/1512.json`
-from the default 84 updates. Running fewer updates changes the shaping schedule.
+choices. The next 480 rounds train both sides simultaneously with clipped PPO.
+Each team shares an actor with separate recurrent states for each dragon.
+Only the actors ship in `selfplay.json`.
+
+Every round starts with the stage 11 Quad generator. Full hedges span 4.45
+units and shorter hedges span 3.1–3.65. All are 0.95 units thick. A joint
+action offers pairs of real hedges, one per hider, for sites along a stone
+wall and the perimeter or in an island corner. The first hider's actor picks
+the plan for both. If there are no feasible options they use individual moves.
+Steering, lifting overhead, assigning standing positions and lowering hedges
+are scripted. Hiders still collide on the ground. A carried hedge has no ground
+collider until a placement passes collision checks. Prep lasts up to 15 seconds,
+followed by up to 15 seconds of search.
 
 Run `node selfplay_eval.mjs` for paired trials on seeds 970000 through 970079.
-The controls disable building, remove sight protection after identical prep,
-or route each hider toward existing stone cover during prep. The same learned
-escape and search policies then run. These comparisons do not establish optimal
-play against every possible opponent. The hidden metric measures uncaptured
-dragon-time. Ground closure uses flood fill and does not guarantee zero gaps.
-
+Ground closure measures whether the first seeker's flood fill can reach
+either dragon. A closed site can still have sight lines or be breached by ramp.
 Run `node selfplay_demo.mjs` and serve `league-runs/selfplay-preview` locally.
-The preview uses the existing renderer and scales loose hedges to 44% height.
-Use `?build=970031` for a repeatable ramp attack. The full-size Quad has a
-randomized home wing and corner orientation, two correctly sized movable
-hedges for the opening, and a ramp on either southern lawn. Other scenery
-varies. The controller reserves the home pair for building. Initial setup ends
-early after construction, with a 15-second cap and a 15-second chase. Tactical
-choices are learned. Steering, target validity, collision handling and assisted
-placement use deterministic game logic.
+Use `?build=970000` to reproduce a seed.

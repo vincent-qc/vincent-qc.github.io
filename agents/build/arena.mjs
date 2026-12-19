@@ -51,7 +51,7 @@ function addStones(w,seed){
   return w.stones.length===count
 }
 
-export function layout(seed,stage){
+export function layout(seed,stage,longer=false){
   const random=rng(Math.imul(seed,2654435761)^8017)
   const range=(l,h)=>l+(h-l)*random()
   for(let retry=0;retry<500;retry++){
@@ -59,7 +59,7 @@ export function layout(seed,stage){
     w.actors.length=3
     w.pieces.length=0
     if(stage===11){
-      const garden=quadLayout(w,random)
+      const garden=quadLayout(w,random,longer)
       if(w.pieces.length<2||flood(w,.2,false).closed)continue
       return garden
     }

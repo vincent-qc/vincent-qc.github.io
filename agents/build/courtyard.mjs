@@ -1,3 +1,4 @@
+import { blueprints, constructionTeam } from './blueprint.mjs'
 import { teamBrain } from './tactics_net.mjs'
 import { constructionOptions, defend, attacks, useful, exposure } from './tactics_options.mjs'
 // Legacy linear actors and the recurrent self-play pair share the same physics.
@@ -86,8 +87,8 @@ function garden(rand, stage) {
 }
 
 // Use the full Quad generator, including remote hedges and all four ramp sites.
-function randomQuad(seed) {
-  const { w, center } = layout(seed, 11)
+function randomQuad(seed, longer) {
+  const { w, center } = layout(seed, 11, longer)
   const side = Math.sign(center.x)
   w.actors[2].x = -1.4
   w.actors.push({ ...w.actors[2], x: 1.4, id: 3 })
@@ -100,42 +101,6 @@ function randomQuad(seed) {
   if (!corner.some((p) => !p.yaw)) goals.push({ x, z: -7.55, yaw: 0, slot: 2 })
   if (!corner.some((p) => p.yaw)) goals.push({ x: side * 8, z: -5.1, yaw: Math.PI / 2, slot: 3 })
   return { w, goals, center, side }
-}
-
-// Keep the full 25-unit Quad, with enough material at home for a two-dragon defense.
-function suppliedQuad(seed, rand) {
-  const board = garden(rand, 3),
-    { w, side, center } = board
-  const remote = layout(seed, 11).w
-  // Mirror the approach within either garden. The two loose hedge
-  // dimensions fit the actual stone endpoints in either orientation.
-  if (rand() < 0.5) {
-    const reflect = (p) => (p.x = 2 * center.x - p.x)
-    for (const obj of [w.stones[1], w.pieces[1], board.goals[1], ...w.actors.slice(0, 2)]) reflect(obj)
-    board.side *= -1
-  }
-  const wing = rand() < 0.52 ? side : -side
-  const other = (p) => (p.z < 0 ? p.x * side < 0 : p.x * wing < 0)
-  w.stones = [...w.stones.slice(0, 2), ...remote.stones.filter(other)]
-  w.pieces.push(...remote.pieces.filter(other))
-  const ramp = w.ramps[0]
-  ramp.z = 3.8 + rand() * 3.3
-  ramp.x = wing * (4.35 + rand() * 2.65)
-  w.pieces.push({
-    x: wing * 9.3,
-    z: 5.25,
-    width: 4.1,
-    w: 4.1,
-    depth: 0.95,
-    d: 0.95,
-    yaw: Math.PI / 2,
-    angle: 0,
-    lock: null,
-    held: null,
-    lightweight: true,
-    stair: false,
-  })
-  return board
 }
 
 function decide(options, weights, random, temperature, log, t) {
@@ -160,11 +125,7 @@ function decide(options, weights, random, temperature, log, t) {
 
 export function duel(seed, weights, stage = 3, training = false, randomMap = false) {
   const rand = rng(Math.imul(seed, 2654435761))
-  const { w, goals, center, side } = weights.supplied
-    ? suppliedQuad(seed, rand)
-    : randomMap
-      ? randomQuad(seed)
-      : garden(rand, stage)
+  const { w, goals, center, side } = randomMap ? randomQuad(seed, weights.plans) : garden(rand, stage)
   if (weights.plant) for (const p of w.pieces) p.lowWhenLoose = true
   const horizon = weights.searchTicks ?? 350
   const brain = weights.models ? teamBrain(w, center, weights, rng(seed ^ 0xbeef)) : null
@@ -174,6 +135,14 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
   const blue = w.actors.slice(0, 2),
     red = w.actors.slice(2),
     r = w.ramps[0]
+  const possible =
+    randomMap && weights.plans && brain && !weights.noBuild && !weights.stoneOnly ? blueprints(w) : []
+  const plan = possible.length ? brain.choose(blue[0], 0, 0, possible) : null
+  if (plan) {
+    Object.assign(center, plan.center)
+    goals.splice(0, goals.length, ...plan.goals)
+  }
+  const crew = plan ? constructionTeam(w, plan, engine) : null
   const jobs = [null, null, null, null],
     streak = [
       [0, 0],
@@ -204,12 +173,7 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
     const peer = jobs[1 - a.id],
       list = []
     for (const [j, p] of w.pieces.entries()) {
-      if (
-        p.lock ||
-        p === peer?.p ||
-        (weights.supplied && j > 1 && w.pieces.slice(0, 2).some((q) => !q.lock))
-      )
-        continue
+      if (p.lock || p === peer?.p) continue
       if (
         randomMap &&
         D(p, center) > 9 &&
@@ -224,7 +188,7 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
           w.pieces.some((q) => q.lock && error(q, goal) < 0.65)
         )
           continue
-        const resolved = randomMap && !weights.supplied ? joinGoal(w, center, p, goal) : goal
+        const resolved = randomMap ? joinGoal(w, center, p, goal) : goal
         const e = error(p, resolved)
         list.push({
           p,
@@ -284,14 +248,15 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
   }
   function builder(a) {
     if (brain && weights.stoneOnly) {
-      const wall = w.stones[a.id]
+      const wall = w.stones.slice().sort((p, q) => D(a, p) - D(a, q))[0]
+      if (!wall) return motor(a, center)
       const sign = Math.sign(wall.x)
-      const dest = a.id
+      const dest = wall.yaw
         ? { x: wall.x + sign * 1.9, z: wall.z }
-        : { x: wall.x + sign * 1.7, z: wall.z - 1.9 }
+        : { x: wall.x + sign * 1.7, z: wall.z + Math.sign(wall.z) * 1.9 }
       return motor(a, route(w, a, dest))
     }
-    if (brain && (weights.noBuild || (t >= 125 && !a.held) || (weights.supplied && claims.size === 2))) {
+    if (brain && (weights.noBuild || (t >= 125 && !a.held))) {
       jobs[a.id] = null
       const goal = { x: center.x + (a.id ? -1.2 : 1.2) * side, z: center.z + (a.id ? -0.55 : 0.55) }
       return motor(a, route(w, a, goal))
@@ -303,7 +268,7 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
     }
     if (j.idle)
       return motor(a, { x: center.x + (a.id ? -1.2 : 1.2) * side, z: center.z + (a.id ? -0.6 : 0.6) })
-    if (!weights.supplied && randomMap && j.action && j.version !== claims.size) {
+    if (randomMap && j.action && j.version !== claims.size) {
       j.goal = joinGoal(w, center, j.p, j.face)
       j.version = claims.size
     }
@@ -321,7 +286,7 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
       score.replans++
       return {}
     }
-    if (randomMap && !weights.supplied && j.action && !a.held && D(a, j.p) > 3.6) {
+    if (randomMap && j.action && !a.held && D(a, j.p) > 3.6) {
       if (!j.via || t % 5 === 0) {
         const p = j.p
         const k = Math.sign((a.x - p.x) * Math.sin(p.yaw) + (a.z - p.z) * Math.cos(p.yaw)) || 1
@@ -329,7 +294,7 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
       }
       return motor(a, j.via)
     }
-    if (j.action && a.held && error(j.p, j.goal) < (randomMap && !weights.supplied ? 0.58 : 0.42)) {
+    if (j.action && a.held && error(j.p, j.goal) < (randomMap ? 0.58 : 0.42)) {
       if (engine.action(a, 'place', j.goal, j.p) === 'Locked') {
         builders.add(a.id)
         if (randomMap) claims.set(j.goal.slot, j.p)
@@ -341,14 +306,7 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
       a,
       j,
       (actor, p, s) =>
-        motor(
-          actor,
-          p,
-          Math.min(
-            s,
-            randomMap && !weights.supplied ? (actor.held ? 3.3 : 4.4) : actor.held ? 1.75 : 3.1,
-          ),
-        ),
+        motor(actor, p, Math.min(s, randomMap ? (actor.held ? 3.3 : 4.4) : actor.held ? 1.75 : 3.1)),
       false,
       t * 2,
     )
@@ -419,7 +377,7 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
     if (j.phase === 0 && D(r, goal) < 0.12) j.phase = 2
     if (j.phase === 0) {
       const start = { x: r.x, z: r.z + 2.17 }
-      if (randomMap && (!weights.supplied || D(a, start) > 8) && D(a, start) > 2.6) {
+      if (randomMap && D(a, start) > 2.6) {
         if (!j.via || t % 5 === 0) j.via = route(w, a, start)
         return motor(a, j.via)
       }
@@ -494,7 +452,7 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
     if (t >= prep + horizon || score.found === 2) return
     const inputs = {}
     if (t < prep) {
-      for (const a of blue) inputs[a.id] = recover(a, t, 0, jobs, builder)
+      for (const a of blue) inputs[a.id] = crew ? crew.move(a, t) : recover(a, t, 0, jobs, builder)
     } else {
       for (const a of blue)
         if (!a.found) {
@@ -511,7 +469,10 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
     }
     engine.step(0.1, inputs)
     t++
+    crew?.animate(t)
+    if (crew?.complete()) prep = Math.min(prep, t + 5)
     if (
+      !crew &&
       t < prep &&
       (w.pieces.every((p) => p.lock) ||
         (randomMap &&
@@ -519,6 +480,8 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
     )
       prep = Math.min(prep, t + 14)
     if (t === prep) {
+      crew?.finish()
+      score.plan = plan?.type ?? -1
       for (const a of blue) engine.release(a, undefined, false)
       jobs.fill(null)
       score.closed = +flood(w, 0.2).closed
@@ -529,7 +492,7 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
         score.carries = w.pieces.filter(
           (p, i) => p.lock && D(p, origins[i]) > 1.2 && fitError(p, i) < 0.85,
         ).length
-        score.coordinated = +(builders.size === 2)
+        score.coordinated = crew ? +crew.complete() : +(builders.size === 2)
         score.cover = blue.reduce((s, b) => s + red.filter((a) => !visible(w, a, b, 25)).length, 0) / 4
         quality += score.carries * 1.6 + score.coordinated * 2 + score.cover
       }
@@ -650,6 +613,7 @@ export function courtyardRound(seed, weights, randomMap = false) {
       const p = prev[i],
         q = from[i]
       for (const k of ['x', 'z', q.team ? 'y' : 'yaw']) o[k] = p[k] + (q[k] - p[k]) * u
+      if (!q.team) o.altitude = (p.altitude ?? 0) * (1 - u) + (q.altitude ?? 0) * u
       o.held = !!q.held
       o.lock = q.lock
       if (q.lowWhenLoose) o.heightScale = q.lock ? 1 : 0.44

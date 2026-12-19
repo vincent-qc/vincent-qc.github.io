@@ -5,7 +5,7 @@ import { duel } from './courtyard.mjs'
 import { builderRound } from './policy.mjs'
 import { visible } from '../recurrent/env.mjs'
 import { useful } from './tactics_options.mjs'
-import { clearance } from './arena.mjs'
+import { clearance, layout } from './arena.mjs'
 import { core, local } from '../../little-worlds/physics.mjs'
 const model = JSON.parse(readFileSync(new URL('./selfplay.json', import.meta.url)))
 
@@ -22,7 +22,7 @@ test('planting gives cover and a ramp job expires when its target leaves', () =>
   assert.ok(!useful(w, p, { ...b, x: 10 }))
 })
 
-test('random defenses start clear, with two possible approaches on each wing', () => {
+test('self-play starts on the original Quad with loose hedges', () => {
   const layouts = new Set()
   for (let seed = 970000; seed < 970080; seed++) {
     const { w } = duel(seed, model.courtyard, 3, false, true)
@@ -34,15 +34,14 @@ test('random defenses start clear, with two possible approaches on each wing', (
     const solids = movable.concat(w.stones)
     movable.forEach((p, i) => assert.ok(solids.slice(i + 1).every((q) => clearance(p, q) >= 0)))
     for (const a of w.actors) assert.ok(solids.every((p) => local(p, a).gap >= 1.15))
-    layouts.add(
-      [
-        Math.sign(w.stones[0].x),
-        Math.sign(w.stones[1].x - w.stones[0].x),
-        Math.sign(w.ramps[0].x),
-      ].join(),
-    )
+    const original = layout(seed, 11, true).w
+    const geometry = ({ x, z, width, depth, yaw }) => [x, z, width, depth, yaw]
+    for (const key of ['pieces', 'ramps', 'stones'])
+      assert.deepEqual(w[key].map(geometry), original[key].map(geometry))
+    assert.ok(w.pieces.every((p) => !p.lock && p.depth === 0.95 && p.width >= 3.1))
+    layouts.add(JSON.stringify(w.pieces.map(geometry)))
   }
-  assert.equal(layouts.size, 8)
+  assert.ok(layouts.size > 20)
 })
 
 test('recurrent round agrees with browser sampling through a targeted breach', () => {

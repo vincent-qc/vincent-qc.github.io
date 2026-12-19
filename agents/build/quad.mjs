@@ -2,7 +2,7 @@ import {height} from '../../little-worlds/fort.mjs'
 export const quadLimit=12.5
 export const basinRadius=1.57
 // Each garden has two sides. All footprints stay outside the central walks.
-export function quadLayout(w,random){
+export function quadLayout(w,random,longer=false){
   w.limit=quadLimit
   const rampCell=Math.floor(random()*4)
   const wing=rampCell===0?1:rampCell===2?-1:random()<.5?-1:1
@@ -12,7 +12,7 @@ export function quadLayout(w,random){
     a.z=i===2?0:center.z
   })
   w.stones=[]
-  const arm=3.8,fullHedge=4.1
+  const arm=3.8,fullHedge=longer?4.45:4.1
   let cell=0
   for(const sx of [-1,1])for(const sz of [-1,1]){
     const horizontal={x:sx*(8-arm/2),z:sz*7.55,yaw:0}
@@ -38,7 +38,7 @@ export function quadLayout(w,random){
     }else{
       const along=random()<.5
       wall(along?horizontal:vertical)
-      hedge(along?{...vertical,z:sz*4.92}:{...horizontal,x:sx*5.37},2.55+random()*.55)
+      hedge(along?{...vertical,z:sz*4.92}:{...horizontal,x:sx*5.37},(longer?3.1:2.55)+random()*.55)
     }
   }
   return {w,center}

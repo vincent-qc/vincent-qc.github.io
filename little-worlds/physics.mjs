@@ -192,6 +192,38 @@ export function physics(world,seekerScale=1,moveScale=1){
     a.held=p;p.held=a
     return 'Holding'
   }
+  // The cooperative construction option can lift loose foliage. Its ground
+  // collider is suspended only while overhead. Never land on another body.
+  function lift(a,p){
+    if(!p.lightweight||p.lock||p.held||a.cargo||local(p,a).gap>1.45)return false
+    const b=bodies.get(p)
+    Composite.remove(engine.world,b)
+    p.origin={x:p.x,z:p.z,yaw:p.yaw}
+    p.lifted=true;p.held=a;a.cargo=p
+    return true
+  }
+  function land(a,p,q,lock){
+    if(!p.lifted||p.held!==a)return false
+    const probe=box(q.x,q.z,...core(p),{angle:-q.yaw})
+    if(probe.vertices.some(v=>Math.max(Math.abs(v.x),Math.abs(v.y))>limit*scale))return false
+    if(Matter.Query.collides(probe,engine.world.bodies.filter(o=>o.collisionFilter.category!==rimBit)).length)return false
+    const b=bodies.get(p)
+    Body.setPosition(b,probe.position);Body.setAngle(b,probe.angle)
+    Body.setVelocity(b,{x:0,y:0});Body.setAngularVelocity(b,0)
+    if(lock)Body.setStatic(b,true)
+    add(b)
+    Object.assign(p,{x:q.x,z:q.z,yaw:q.yaw,lifted:false,held:null,altitude:0,lock:lock?a.team:null})
+    a.cargo=null
+    return true
+  }
+  function plant(a,p,q){return Math.hypot(a.x-q.x,a.z-q.z)<4.4&&land(a,p,q,true)}
+  function dropLoose(a,p,goal){
+    for(let radius=1.8;radius<25;radius+=.6)for(let i=0;i<16;i++){
+      const theta=i*Math.PI/8
+      if(land(a,p,{x:a.x+radius*Math.sin(theta),z:a.z+radius*Math.cos(theta),yaw:theta},false))return
+    }
+    throw Error('No free landing for hedge')
+  }
   function freeze(a){
     if(a.found)return
     if(a.held)release(a)
@@ -229,6 +261,7 @@ export function physics(world,seekerScale=1,moveScale=1){
       const crest=ramp&&{x:ramp.x-Math.sin(ramp.yaw)*ramp.depth/2,
         z:ramp.z-Math.cos(ramp.yaw)*ramp.depth/2}
       for(const p of surfaces){
+        if(p.lifted)continue
         const filter=(bodies.get(p)??staticWalls.get(p)).collisionFilter,bit=b.collisionFilter.category
         const q=local(p,a)
         // Keep contact disabled while clearing the lip of a drop. Re-enabling
@@ -242,7 +275,7 @@ export function physics(world,seekerScale=1,moveScale=1){
     }
     Engine.update(engine,1000*tick)
     for(const [o,b] of bodies){
-      if(o.found)continue
+      if(o.found||o.lifted)continue
       const x=b.position.x/scale,z=b.position.y/scale
       if(o.team){
         o.speed=Math.hypot(x-o.x,z-o.z)/tick
@@ -258,6 +291,7 @@ export function physics(world,seekerScale=1,moveScale=1){
       }
       let floor=0
       for(const p of surfaces){
+        if(p.lifted)continue
         const q=local(p,a)
         if(!q.gap)floor=Math.max(floor,surface(p,q))
       }
@@ -274,5 +308,5 @@ export function physics(world,seekerScale=1,moveScale=1){
     const b=bodies.get(p),v=Body.getVelocity(b)
     return {x:v.x*60/scale,z:v.y*60/scale,turn:-Body.getAngularVelocity(b)*60}
   }
-  return {action,step,release,nearest,legal,freeze,motion}
+  return {action,step,release,nearest,legal,freeze,motion,lift,plant,dropLoose}
 }
