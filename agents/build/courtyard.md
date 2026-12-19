@@ -38,3 +38,31 @@ Run `node quad_showcase.mjs` for 80 paired trials and cross-play against the
 original policies. A moved hedge must finish locked near a goal after moving
 over 1.2 units. Coordination counts both builders completing place actions.
 Climbing is measured by height and does not imply capture.
+
+## Recurrent fort self-play
+
+From `agents/build`, run `python selfplay.py` with PyTorch and Node installed.
+Six workers run the browser simulator. The first 240 rounds imitate heuristic
+choices. The next 1,776 rounds train both sides simultaneously with clipped
+PPO. Rollouts use per-dragon GRU states and a shared actor within each team.
+The value head also sees all four actor rows. The trainer checks the JavaScript
+log probabilities against PyTorch before each batch update. Only actor weights
+ship in `selfplay.json`. The selected checkpoint was `league-runs/plant/1512.json`
+from the default 84 updates. Running fewer updates changes the shaping schedule.
+
+Run `node selfplay_eval.mjs` for paired trials on seeds 970000 through 970079.
+The controls disable building, remove sight protection after identical prep,
+or route each hider toward existing stone cover during prep. The same learned
+escape and search policies then run. These comparisons do not establish optimal
+play against every possible opponent. The hidden metric measures uncaptured
+dragon-time. Ground closure uses flood fill and does not guarantee zero gaps.
+
+Run `node selfplay_demo.mjs` and serve `league-runs/selfplay-preview` locally.
+The preview uses the existing renderer and scales loose hedges to 44% height.
+Use `?build=970031` for a repeatable ramp attack. The full-size Quad has a
+randomized home wing and corner orientation, two correctly sized movable
+hedges for the opening, and a ramp on either southern lawn. Other scenery
+varies. The controller reserves the home pair for building. Initial setup ends
+early after construction, with a 15-second cap and a 15-second chase. Tactical
+choices are learned. Steering, target validity, collision handling and assisted
+placement use deterministic game logic.

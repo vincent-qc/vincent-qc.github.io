@@ -8,7 +8,7 @@ const buildings=north.map(p=>({...p,width:p.w,depth:p.d,yaw:0}))
 export function visible(w,a,b,range=8.5){
   if(distance(a,b)>range)return false
   for(const p of [...buildings,...(w.stones??[]),...w.pieces]){
-    if(p.stair)continue
+    if(p.stair||p.transparent||(p.lowWhenLoose&&!p.lock))continue
     const u=local(p,a),v=local(p,b)
     const dx=v.x-u.x||1e-10,dz=v.z-u.z||1e-10
     const cx=-u.x/dx,cz=-u.z/dz,rx=Math.abs(p.width/2/dx),rz=Math.abs(p.depth/2/dz)
