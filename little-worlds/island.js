@@ -23,11 +23,14 @@ function lowBox(g,c,x,y,z,w,h,d){
   return solid(g,new T.BoxGeometry(w,h,d),c,x,y,z)
 }
 
-function earth(g){
+export function earth(g,winter=false){
+  if(winter)seed=46
   // Uneven strata share their rim vertices. The four sides taper to one tip.
   const layers=[[11.94,-.18,0],[11.92,-.79,.16],[11.59,-1.48,.29],[10.34,-3.15,.54],
     [8.5,-4.75,.73],[6,-6.82,.83],[3.7,-8.43,.69],[1.66,-10.12,.49],[0,-12.12,0]]
-  const colors=['#7ea15b','#b88355','#946348','#8d6654','#816153','#70584e','#71594f','#604f49']
+  // Keep the rock inside the flat ice wall behind the pointed edge.
+  if(winter)layers.splice(0,3,[11.74,-.18,0],[11.72,-.96,0],[11.38,-1.48,.14])
+  const colors=winter?["#b1daf2","#7994ac","#637d96","#586a80","#506277","#43546a","#435166","#34465a"]:['#7ea15b','#b88355','#946348','#8d6654','#816153','#70584e','#71594f','#604f49']
   const count=12,vertices=[],tints=[]
   let last
   layers.forEach(([r,y,jitter],layer)=>{
@@ -53,8 +56,9 @@ function earth(g){
   geo.computeVertexNormals()
   const rock=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide}))
   g.add(rock)
+  if(winter)return
   const rim=group(g)
-  box(rim,'#a5c679',0,-.265,0,24,.51,24,.19)
+  box(rim,"#a5c679",0,-.265,0,24,.51,24,.19)
   for(let k=0;k<4;k++){
     const edge=group(rim)
     edge.rotation.y=k*Math.PI/2
