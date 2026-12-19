@@ -35,8 +35,30 @@ export function blueprints(w) {
         const cost = stock.map((x, i) => scoreCost(w.actors[i], x, goals[i]))
         const delay = Math.max(...cost)
         const separation = dist(p, q)
+        // Penalize drag paths that sweep a hedge through fixed scenery.
+        const blocked = stock.map((piece, i) => {
+          const goal = goals[i]
+          const delta = wrap(2 * (goal.yaw - piece.yaw)) / 2
+          let hits = 0
+          for (let k = 1; k < 10; k++) {
+            const f = k / 10
+            const pose = box({
+              ...piece,
+              x: piece.x + (goal.x - piece.x) * f,
+              z: piece.z + (goal.z - piece.z) * f,
+              yaw: piece.yaw + delta * f,
+            })
+            if (solids.some((s) => clearance(pose, s) < 0)) hits++
+          }
+          return hits / 9
+        })
         const guide =
-          4 * closed - (type === 2 ? 2.2 : 0) - 1.3 * gap - 0.62 * delay - 0.2 * Math.min(...cost)
+          4 * closed -
+          (type === 2 ? -2 : 0) -
+          8 * (blocked[0] + blocked[1]) -
+          1.3 * gap -
+          0.62 * delay -
+          0.2 * Math.min(...cost)
         const features = [
           1,
           closed,
@@ -59,9 +81,8 @@ export function blueprints(w) {
           dist(w.actors[1], q) / 20,
           dist(p, goals[0]) / 20,
           dist(q, goals[1]) / 20,
-          0,
-          0,
-          0,
+          ...blocked,
+          dist(p, goals[0]) + dist(q, goals[1]) < 14 ? 1 : 0,
         ]
         bySeat.push({ center, goals, seats, stock, guide, features, type })
       }
@@ -106,113 +127,87 @@ export function blueprints(w) {
         2,
       )
     }
-  return options.sort((a, b) => b.guide - a.guide).slice(0, 12)
+  return options
+    .sort((a, b) => b.guide - a.guide)
+    .filter((o) => o.guide >= options[0].guide - 2)
+    .slice(0, 12)
 }
 
-// Move on the ground with Matter collision checks. Carry the low hedge
-// overhead so its ends cannot jam against each obstacle along the route.
+// Approach an inside grip. All motion after grabbing is through the Matter joint.
+const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x))
+function offset(p, u, v) {
+  return {
+    x: p.x + u * Math.cos(p.yaw) + v * Math.sin(p.yaw),
+    z: p.z - u * Math.sin(p.yaw) + v * Math.cos(p.yaw),
+  }
+}
+function drive(a, d, speed, angular) {
+  const k = Math.min(5, speed / (dist(a, d) || 1))
+  return { x: (d.x - a.x) * k, z: (d.z - a.z) * k, angular }
+}
 export function constructionTeam(w, plan, engine) {
   const crew = w.actors.slice(0, 2)
-  const state = crew.map((a, i) => ({ a, p: plan.stock[i], goal: plan.goals[i], phase: 0 }))
-  const center = plan.center
-  function navigate(j, dest, t) {
-    const { a } = j
-    if (dist(a, dest) < 1.8) j.next = dest
-    else if (t % 4 === 0 || !j.next || dist(a, j.next) < 0.5) {
-      const map = { ...w, pieces: w.pieces.filter((p) => !p.lifted), actors: [...crew, a] }
-      const paths = flood(map, 0.42, false)
-      j.next = paths.waypoint(dest) ?? dest
-    }
-    const x = j.next.x - a.x,
-      z = j.next.z - a.z
-    const k = Math.min(6, (j.phase === 1 ? 3.55 : 4.75) / (Math.hypot(x, z) || 1))
-    return { x: x * k, z: z * k }
-  }
-  function pickup(j, t) {
-    const { p, a } = j
-    if (local(p, a).gap < 1.43 && engine.lift(a, p)) {
-      j.phase = 1
-      j.next = null
-      j.since = t
-      return {}
-    }
-    if (!j.grip || t % 12 === 0) {
-      const paths = flood(
-        { ...w, pieces: w.pieces.filter((p) => !p.lifted), actors: [...crew, a] },
-        0.42,
-        false,
-      )
-      let best = Infinity
-      for (const s of [-1, 1])
-        for (const along of [0, -0.32, 0.32]) {
-          const u = p.width * along,
-            v = s * 1.76
-          const q = {
-            x: p.x + u * Math.cos(p.yaw) + v * Math.sin(p.yaw),
-            z: p.z - u * Math.sin(p.yaw) + v * Math.cos(p.yaw),
-          }
-          if (Math.max(Math.abs(q.x), Math.abs(q.z)) > 11.32 || !paths.accessible(q)) continue
-          const cost = paths.cost(q) + dist(q, center) * 0.25
-          if (cost < best) {
-            j.grip = q
-            best = cost
-          }
-        }
-    }
-    return navigate(j, j.grip ?? p, t)
-  }
+  const state = crew.map((a, i) => {
+    const p = plan.stock[i],
+      goal = plan.goals[i]
+    const seat = plan.seats.slice().sort((x, y) => dist(x, goal) - dist(y, goal))[0]
+    return { p, goal, seat }
+  })
   function move(a, t) {
     const j = state[a.id],
-      { p, goal } = j
-    if (!j.phase) return pickup(j, t)
-    const other = state[1 - a.id]
-    if (j.phase === 3) return {}
-    if (
-      (!j.seat || state.every((m) => m.phase === 1 && dist(m.a, center) < 3.4)) &&
-      dist(a, center) < 3.5
-    ) {
-      const seats = plan.seats
-      const pairs = [seats, [...seats].reverse()]
-      if (plan.type !== 2)
-        for (const pair of pairs.slice()) pairs.push(pair.map((q) => ({ ...q, x: 2 * center.x - q.x })))
-      const cost = ([x, y]) => dist(x, a) + dist(y, other.a)
-      ;[j.seat, other.seat] = pairs.sort((x, y) => cost(x) - cost(y))[0]
-      j.next = other.next = null
-    }
-    const dest = j.seat ?? center
-    if (
-      j.phase === 1 &&
-      state.every((m) => m.phase && m.seat && dist(m.a, m.seat) < 0.12) &&
-      t - j.since > 5 &&
-      state.every((m) => local(box({ ...m.p, ...m.goal }), a).gap > 1.15)
-    ) {
-      j.phase = 2
-      j.since = t
-    }
-    if (j.phase === 2) {
-      if (t - j.since >= 7 && engine.plant(a, p, goal)) {
-        j.phase = 3
+      { p, goal, seat } = j
+    if (p.lock) return drive(a, seat, 2)
+    if (!a.held) {
+      const side = Math.sign(local(goal, seat).z)
+      const along = local(goal, seat).x
+      if (!j.grip || t % 8 === 0) {
+        const paths = flood({ ...w, actors: [...crew, a] }, 0.36, false)
+        let best = Infinity
+        for (const sign of [1, -1]) {
+          const q = offset(p, sign * along, sign * side * 1.72)
+          const yaw = goal.yaw + (sign === 1 ? 0 : Math.PI)
+          const cost = paths.cost(q) + 3 * Math.abs(wrap(yaw - p.yaw)) + (paths.accessible(q) ? 0 : 50)
+          if (cost < best) {
+            best = cost
+            j.grip = q
+            j.yaw = yaw
+          }
+        }
+        j.next = paths.waypoint(j.grip)
+      }
+      if (
+        dist(a, j.grip) < 0.44 &&
+        local(p, a).gap <= 1.45 &&
+        engine.action(a, 'grab', null, p) === 'Holding'
+      ) {
+        j.last = t
+        j.best = Infinity
+        j.next = null
         return {}
       }
-      if (t - j.since < 7) return {}
+      return drive(a, dist(a, j.grip) < 2 || !j.next ? j.grip : j.next, 4.9)
     }
-    return navigate(j, dest, t)
-  }
-  function animate(t) {
-    for (const j of state) {
-      if (!j.p.lifted) continue
-      const { a, p, goal } = j
-      const u = j.phase === 2 ? Math.min(1, (t - j.since) / 7) : 0
-      const rise = j.phase === 2 ? 1 : Math.min(1, (t - j.since) / 5)
-      const mix = (x, y) => x + (y - x) * u
-      p.x = mix(p.origin.x + (a.x - p.origin.x) * rise, goal.x)
-      p.z = mix(p.origin.z + (a.z - p.origin.z) * rise, goal.z)
-      p.yaw = mix(p.origin.yaw, goal.yaw)
-      p.altitude = (2.1 + a.id * 1.05) * Math.min(1, rise * 2, 2 * (1 - u))
+    const angle = wrap(j.yaw - p.yaw),
+      d = dist(p, goal)
+    if (d < 0.34 && Math.abs(angle) < 0.14) {
+      engine.action(a, 'lock', null, p)
+      return {}
     }
+    const error = d + Math.abs(angle)
+    if (error < j.best - 0.18) {
+      j.best = error
+      j.last = t
+    }
+    if (t - j.last > 22) {
+      engine.release(a, undefined, false)
+      j.grip = null
+      return {}
+    }
+    const angular = Math.max(-1, Math.min(1, angle * 2.4))
+    const cmd = drive(p, goal, 4.8, angular)
+    cmd.x += 1.7 * angular * (a.z - p.z)
+    cmd.z -= 1.7 * angular * (a.x - p.x)
+    return cmd
   }
-  function finish() {
-    for (const { a, p, goal } of state) if (p.lifted) engine.dropLoose(a, p, goal)
-  }
-  return { move, animate, finish, complete: () => state.every((j) => j.phase === 3) }
+  return { move, complete: () => state.every((j) => j.p.lock) }
 }

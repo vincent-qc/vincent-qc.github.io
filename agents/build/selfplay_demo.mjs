@@ -7,7 +7,7 @@ const dir = fileURLToPath(new URL('../../little-worlds/', import.meta.url))
 const out = resolve(process.argv[2] ?? 'league-runs/selfplay-preview')
 mkdirSync(out, { recursive: true })
 const source = readFileSync(resolve(dir, 'fort.jsx'), 'utf8')
-  .replace('root.position.set(p.x,0,p.z)', 'root.position.set(p.x,p.altitude??0,p.z)')
+  .replace('const d=dragons[i]', 'const d=dragons[i];d.root.visible=!a.waiting')
   .replace(
     'if(building)root.children[0].scale.x=p.width/5',
     `

@@ -52,10 +52,12 @@ units and shorter hedges span 3.1–3.65. All are 0.95 units thick. A joint
 action offers pairs of real hedges, one per hider, for sites along a stone
 wall and the perimeter or in an island corner. The first hider's actor picks
 the plan for both. If there are no feasible options they use individual moves.
-Steering, lifting overhead, assigning standing positions and lowering hedges
-are scripted. Hiders still collide on the ground. A carried hedge has no ground
-collider until a placement passes collision checks. Prep lasts up to 15 seconds,
-followed by up to 15 seconds of search.
+The planner scores each route by sweeping the hedge through the fixed scenery.
+Steering and grip selection are scripted. Each dragon uses a Matter constraint
+to drag and turn its hedge on the ground. The hedge stays solid. Locking fixes
+its current pose without snapping. Stalled dragons release and retry, and any
+unfinished drag is released in place when prep ends. Prep lasts up to 15 seconds,
+followed by up to 15 seconds of search. Seekers enter at search time near the center, moving outwards if their spawn is blocked.
 
 Run `node selfplay_eval.mjs` for paired trials on seeds 970000 through 970079.
 Ground closure measures whether the first seeker's flood fill can reach

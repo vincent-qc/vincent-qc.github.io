@@ -129,6 +129,7 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
   if (weights.plant) for (const p of w.pieces) p.lowWhenLoose = true
   const horizon = weights.searchTicks ?? 350
   const brain = weights.models ? teamBrain(w, center, weights, rng(seed ^ 0xbeef)) : null
+  if (randomMap && weights.plans) for (const a of w.actors.slice(2)) a.waiting = true
   const engine = physics(w, brain ? 1.18 : 1.15),
     tools = construction(w, center, engine)
   const recover = randomMap ? recovery(w, engine) : (a, t, phase, jobs, drive) => drive(a)
@@ -295,7 +296,7 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
       return motor(a, j.via)
     }
     if (j.action && a.held && error(j.p, j.goal) < (randomMap ? 0.58 : 0.42)) {
-      if (engine.action(a, 'place', j.goal, j.p) === 'Locked') {
+      if (engine.action(a, weights.plans ? 'lock' : 'place', j.goal, j.p) === 'Locked') {
         builders.add(a.id)
         if (randomMap) claims.set(j.goal.slot, j.p)
       }
@@ -469,7 +470,6 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
     }
     engine.step(0.1, inputs)
     t++
-    crew?.animate(t)
     if (crew?.complete()) prep = Math.min(prep, t + 5)
     if (
       !crew &&
@@ -480,7 +480,7 @@ export function duel(seed, weights, stage = 3, training = false, randomMap = fal
     )
       prep = Math.min(prep, t + 14)
     if (t === prep) {
-      crew?.finish()
+      for (const a of red) if (a.waiting) engine.spawn(a)
       score.plan = plan?.type ?? -1
       for (const a of blue) engine.release(a, undefined, false)
       jobs.fill(null)
@@ -613,11 +613,11 @@ export function courtyardRound(seed, weights, randomMap = false) {
       const p = prev[i],
         q = from[i]
       for (const k of ['x', 'z', q.team ? 'y' : 'yaw']) o[k] = p[k] + (q[k] - p[k]) * u
-      if (!q.team) o.altitude = (p.altitude ?? 0) * (1 - u) + (q.altitude ?? 0) * u
       o.held = !!q.held
       o.lock = q.lock
       if (q.lowWhenLoose) o.heightScale = q.lock ? 1 : 0.44
       if (q.team) {
+        o.waiting = !!q.waiting || (!!p.waiting && u < 1)
         o.found = !!q.found
         o.speed = g.done ? 0 : D(p, q) * 10
         o.heading = q.heading

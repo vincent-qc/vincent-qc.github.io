@@ -109,10 +109,29 @@ export function physics(world,seekerScale=1,moveScale=1){
     if(p.fixed||p.lock)Body.setStatic(b,true)
     bodies.set(p,b);add(b)
   }
-  for(const a of world.actors){
+  for(const a of world.actors)if(!a.waiting)spawn(a)
+  function spawn(a){
+    if(bodies.has(a))return
     const b=Bodies.circle(a.x*scale,a.z*scale,size*scale,{friction:0,frictionAir:.02,slop:.01,
       collisionFilter:{category:2<<a.id,mask:0xffffffff,group:0}})
     Body.setMass(b,4);Body.setInertia(b,Infinity)
+    if(a.waiting){
+      // Try the center first, expanding outwards when the builders blocked it.
+      for(let ring=0;ring<=80;ring++){
+        const n=Math.max(1,ring*8)
+        for(let k=0;k<n;k++){
+          const theta=k*2*Math.PI/n
+          const x=a.x+ring*.25*Math.cos(theta),z=a.z+ring*.25*Math.sin(theta)
+          if(Math.max(Math.abs(x),Math.abs(z))>limit-size)continue
+          Body.setPosition(b,point(x,z))
+          if(Matter.Query.collides(b,engine.world.bodies).length)continue
+          Object.assign(a,{x,z,waiting:false})
+          break
+        }
+        if(!a.waiting)break
+      }
+      if(a.waiting)throw Error('No clear seeker spawn')
+    }
     bodies.set(a,b);add(b)
   }
   function align(p,goal){
@@ -153,7 +172,7 @@ export function physics(world,seekerScale=1,moveScale=1){
   }
   function legal(a){
     const p=nearest(a),free=p&&!p.lock&&!p.held
-    return [true,!!(free&&a.y<=.05&&!world.actors.some(o=>local(p,o).gap===0)),
+    return [true,!!(free&&a.y<=.05&&!world.actors.some(o=>!o.waiting&&local(p,o).gap===0)),
       !!a.held,!!(free||a.held)&&!p.wedge,!!p&&p.lock===a.team]
   }
   function action(a,key,goal,target){
@@ -177,7 +196,7 @@ export function physics(world,seekerScale=1,moveScale=1){
     }
     if(key!=='grab')return 'Unknown action'
     if(p.lock)return 'Unlock first'
-    if(a.y>.05||world.actors.some(o=>local(p,o).gap===0))return 'Piece is occupied'
+    if(a.y>.05||world.actors.some(o=>!o.waiting&&local(p,o).gap===0))return 'Piece is occupied'
     const q=local(p,a)
     const arm=Vector.rotate(point(q.u,q.v),b.angle)
     const actor=bodies.get(a)
@@ -192,38 +211,6 @@ export function physics(world,seekerScale=1,moveScale=1){
     a.held=p;p.held=a
     return 'Holding'
   }
-  // The cooperative construction option can lift loose foliage. Its ground
-  // collider is suspended only while overhead. Never land on another body.
-  function lift(a,p){
-    if(!p.lightweight||p.lock||p.held||a.cargo||local(p,a).gap>1.45)return false
-    const b=bodies.get(p)
-    Composite.remove(engine.world,b)
-    p.origin={x:p.x,z:p.z,yaw:p.yaw}
-    p.lifted=true;p.held=a;a.cargo=p
-    return true
-  }
-  function land(a,p,q,lock){
-    if(!p.lifted||p.held!==a)return false
-    const probe=box(q.x,q.z,...core(p),{angle:-q.yaw})
-    if(probe.vertices.some(v=>Math.max(Math.abs(v.x),Math.abs(v.y))>limit*scale))return false
-    if(Matter.Query.collides(probe,engine.world.bodies.filter(o=>o.collisionFilter.category!==rimBit)).length)return false
-    const b=bodies.get(p)
-    Body.setPosition(b,probe.position);Body.setAngle(b,probe.angle)
-    Body.setVelocity(b,{x:0,y:0});Body.setAngularVelocity(b,0)
-    if(lock)Body.setStatic(b,true)
-    add(b)
-    Object.assign(p,{x:q.x,z:q.z,yaw:q.yaw,lifted:false,held:null,altitude:0,lock:lock?a.team:null})
-    a.cargo=null
-    return true
-  }
-  function plant(a,p,q){return Math.hypot(a.x-q.x,a.z-q.z)<4.4&&land(a,p,q,true)}
-  function dropLoose(a,p,goal){
-    for(let radius=1.8;radius<25;radius+=.6)for(let i=0;i<16;i++){
-      const theta=i*Math.PI/8
-      if(land(a,p,{x:a.x+radius*Math.sin(theta),z:a.z+radius*Math.cos(theta),yaw:theta},false))return
-    }
-    throw Error('No free landing for hedge')
-  }
   function freeze(a){
     if(a.found)return
     if(a.held)release(a)
@@ -236,7 +223,7 @@ export function physics(world,seekerScale=1,moveScale=1){
   }
   function advance(inputs){
     for(const a of world.actors){
-      if(a.found)continue
+      if(a.found||a.waiting)continue
       const cmd=inputs[a.id]??{}, b=bodies.get(a)
       const x=cmd.x||0,z=cmd.z||0
       const k=moveScale*scale/60/Math.max(1,Math.hypot(x,z)/5.4)*(a.team==='orange'?seekerScale:1)
@@ -261,7 +248,6 @@ export function physics(world,seekerScale=1,moveScale=1){
       const crest=ramp&&{x:ramp.x-Math.sin(ramp.yaw)*ramp.depth/2,
         z:ramp.z-Math.cos(ramp.yaw)*ramp.depth/2}
       for(const p of surfaces){
-        if(p.lifted)continue
         const filter=(bodies.get(p)??staticWalls.get(p)).collisionFilter,bit=b.collisionFilter.category
         const q=local(p,a)
         // Keep contact disabled while clearing the lip of a drop. Re-enabling
@@ -275,7 +261,7 @@ export function physics(world,seekerScale=1,moveScale=1){
     }
     Engine.update(engine,1000*tick)
     for(const [o,b] of bodies){
-      if(o.found||o.lifted)continue
+      if(o.found)continue
       const x=b.position.x/scale,z=b.position.y/scale
       if(o.team){
         o.speed=Math.hypot(x-o.x,z-o.z)/tick
@@ -284,14 +270,13 @@ export function physics(world,seekerScale=1,moveScale=1){
       o.x=x;o.z=z
     }
     for(const a of world.actors){
-      if(a.found)continue
+      if(a.found||a.waiting)continue
       if(a.held){
         const arm=grips.get(a).pointA
         a.heading=Math.atan2(arm.x,arm.y)
       }
       let floor=0
       for(const p of surfaces){
-        if(p.lifted)continue
         const q=local(p,a)
         if(!q.gap)floor=Math.max(floor,surface(p,q))
       }
@@ -308,5 +293,5 @@ export function physics(world,seekerScale=1,moveScale=1){
     const b=bodies.get(p),v=Body.getVelocity(b)
     return {x:v.x*60/scale,z:v.y*60/scale,turn:-Body.getAngularVelocity(b)*60}
   }
-  return {action,step,release,nearest,legal,freeze,motion,lift,plant,dropLoose}
+  return {spawn,action,step,release,nearest,legal,freeze,motion}
 }

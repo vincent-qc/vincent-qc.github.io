@@ -8,7 +8,7 @@ from torch import nn
 from torch.nn.utils.rnn import pad_sequence
 
 ROOT = Path(__file__).resolve().parent
-OUT = ROOT / "league-runs" / "plans"
+OUT = ROOT / "league-runs" / "drag"
 torch.set_num_threads(1)
 
 
