@@ -1,5 +1,16 @@
 [
   {
+    "name": "Gymfight Tactics",
+    "description": "An experimental Teamfight Tactics Set 19 environment for reinforcement learning",
+    "link": "https://github.com/vincent-qc/gymfight-tactics",
+    "image": "/projects/gymfight.png",
+    "tags": {
+      "license": "mit",
+      "languages": ["python"],
+      "libraries": ["gymnasium", "pettingzoo"]
+    }
+  },
+  {
     "name": "EduBeyond (now Futurity)",
     "description": "AI EdTech startup building on LLM powered Learning Management Systems",
     "link": "https://futurity.work",

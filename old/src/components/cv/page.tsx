@@ -56,6 +56,55 @@ export default function CvPage() {
       <CVSection title="Experience" delay={0.6}>
         <div className="flex flex-row justify-between">
           <div className="flex flex-col">
+            <p>Machine Learning</p>
+            <p className="text-xs">Jane Street</p>
+          </div>
+          <div className="flex flex-col items-end">
+            <p></p>
+            <p className="text-xs">Incoming</p>
+          </div>
+        </div>
+        <div className="flex flex-row justify-between">
+          <div className="flex flex-col">
+            <p>Member of Technical Staff Intern</p>
+            <p className="text-xs">OpenAI</p>
+          </div>
+          <div className="flex flex-col items-end">
+            <p>San Francisco, CA</p>
+            <p className="text-xs">May 2026 - Aug 2026</p>
+          </div>
+        </div>
+        <ul className="mt-1 flex list-disc flex-col gap-1 pl-4 text-xs">
+          <li>Built an autoscaling token metering pipeline using Kafka and Rockset, increasing peak throughput by 12x.</li>
+        </ul>
+        <div className="flex flex-row justify-between">
+          <div className="flex flex-col">
+            <p>Software Engineer</p>
+            <p className="text-xs">Mercor</p>
+          </div>
+          <div className="flex flex-col items-end">
+            <p>Remote</p>
+            <p className="text-xs">Aug 2025 - Jan 2026</p>
+          </div>
+        </div>
+        <ul className="mt-1 flex list-disc flex-col gap-1 pl-4 text-xs">
+          <li>Developed RL environments in Python and parallelized data validation, speeding up data delivery by 12x.</li>
+        </ul>
+        <div className="flex flex-row justify-between">
+          <div className="flex flex-col">
+            <p>Software Engineer Intern</p>
+            <p className="text-xs">Context</p>
+          </div>
+          <div className="flex flex-col items-end">
+            <p>Remote</p>
+            <p className="text-xs">May 2025 - July 2025</p>
+          </div>
+        </div>
+        <ul className="mt-1 flex list-disc flex-col gap-1 pl-4 text-xs">
+          <li>Built a word processor and spreadsheet editor in React that allowed users and LLMs to edit documents simultaneously.</li>
+        </ul>
+        <div className="flex flex-row justify-between">
+          <div className="flex flex-col">
             <p>Fullstack Founding Software Engineer</p>
             <p className="text-xs">EduBeyond Education Inc.</p>
           </div>
@@ -93,6 +142,13 @@ export default function CvPage() {
 
       <CVSection title="Projects" delay={0.8}>
         <div className="flex flex-col gap-2">
+          <div className="flex flex-col">
+            <p>Gymfight Tactics</p>
+            <ul className="mt-1 flex list-disc flex-col gap-1 pl-4 text-xs">
+              <li>Built a Teamfight Tactics combat simulator in Python.</li>
+              <li>Implemented Gymnasium and PettingZoo interfaces to train one agent against seven bots or control all eight players.</li>
+            </ul>
+          </div>
           <div className="flex flex-col">
             <p>EduBeyond</p>
             <ul className="mt-1 flex list-disc flex-col gap-1 pl-4 text-xs">

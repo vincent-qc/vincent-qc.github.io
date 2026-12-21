@@ -39,8 +39,10 @@ export default function AboutPage() {
         }}
         className="text-sm leading-6 lg:text-base lg:leading-8"
       >
-        I'm Vincent Qi, a CS student at Carnegie Mellon University,
-        <br /> and SWE at Mercor.
+        I'm Vincent Qi, a CS student at Carnegie Mellon University.
+        <br />
+        This summer, I'll be joining Jane Street to work on ML. Previously, I
+        worked on applied foundation @ OpenAI, and built RL envs & evals @ Mercor.
         <br />
         <br />
         At 16, I started{" "}
@@ -49,19 +51,22 @@ export default function AboutPage() {
           target="_blank"
           className="text-white transition-colors hover:text-neutral-400"
         >
-          EduBeyond (now Futurity)
+          <strong>EduBeyond (now Futurity)</strong>
         </a>
         , an EdTech startup that built LLM powered Learning Management Systems.
-        I scaled the company, and eventually exited at 18. Afterwards, I worked
-        at{" "}
+        Later, I exited and had a short stint at{" "}
         <a
           href="https://context.ai/"
           target="_blank"
           className="text-white transition-colors hover:text-neutral-400"
         >
-          Context
-        </a>
-        , where I developed an agentic office suite.
+          <strong>Context</strong>
+        </a>.
+        <br />
+        <br />
+        My research interests include reinforcement learning, model alignment,
+        and ml infrastructure. I'm particularly interested in multi-agent world
+        models and their applications in RL.
         <br />
         <br />
         As always, I enjoy drawing, skiing, competition programming, and
