@@ -159,12 +159,33 @@ export function flood(w,cell=.5,lockedOnly=true){
   const targets=w.actors.slice(0,2).map(index)
   const closed=origin>=0&&targets.every(i=>i>=0&&map[i]===0)
   const length=targets.map(i=>i<0?0:map[i]?(map[i]-1)*cell:40)
-  const waypoint=goal=>{
+  // Keep the flood for reachability, but skip grid turns when the whole
+  // corridor is clear. Check both neighboring cells at diagonal crossings.
+  function clearSegment(from,to){
+    const dx=to.x-from.x,dz=to.z-from.z
+    const steps=Math.ceil(Math.hypot(dx,dz)*4/cell)
+    let prev
+    for(let k=0;k<=steps;k++){
+      const t=k/(steps||1)
+      const x=Math.round((from.x+dx*t+half)/cell)
+      const z=Math.round((from.z+dz*t+half)/cell)
+      if(x<0||z<0||x>=n||z>=n||map[z*n+x]<=0)return false
+      if(prev&&(map[prev.z*n+x]<=0||map[z*n+prev.x]<=0))return false
+      prev={x,z}
+    }
+    return true
+  }
+  const waypoint=(goal,freeAngle=false)=>{
     let at=goal?index(goal):targets[+(length[1]<length[0])]
     if(!goal&&w.actors[0].found)at=targets[1]
     if(!goal&&w.actors[1].found)at=targets[0]
     if(at<0||!map[at])return null
+    if(freeAngle&&goal&&clearSegment(w.actors[2],goal))return goal
     while(map[at]>4){
+      if(freeAngle){
+        const point={x:(at%n)*cell-half,z:Math.floor(at/n)*cell-half}
+        if(clearSegment(w.actors[2],point))return point
+      }
       const d=map[at]-1
       if(at%n&&map[at-1]===d)at--
       else if(at%n<n-1&&map[at+1]===d)at++

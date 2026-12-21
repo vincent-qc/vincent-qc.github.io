@@ -172,14 +172,14 @@ function perimeter(g){
   }
 }
 
-export function island(parent,isQuad=false){
+export function island(parent,isQuad=false,showPaths=true){
   seed=46
   if(isQuad){
     parent=group(parent)
     parent.scale.set(quadLimit/limit,1,quadLimit/limit)
   }
   earth(parent)
-  lawn(parent,isQuad)
+  lawn(parent,isQuad&&showPaths)
   const border=group(parent)
   perimeter(border)
   if(!isQuad)for(const x of [-10.8,-8.8,-6.38,6.38,8.8,10.8]){
@@ -272,5 +272,6 @@ export function stoneWalls(parent,count=4){
     root.position.set(wall.x,0,wall.z)
     root.rotation.y=wall.yaw
     root.scale.x=wall.width/4.5
+    root.scale.z=(wall.depth??.95)/.95
   })
 }

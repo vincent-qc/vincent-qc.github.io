@@ -1,3 +1,6 @@
+import {player} from '../agents/full/replay.mjs'
+import {student} from '../agents/stockade/student.mjs'
+import {replay as physicalRound} from '../agents/stockade/match.mjs'
 import {courtyard,fountain} from './quad'
 import {layouts} from '../agents/build/layouts.mjs'
 import {builderRound} from '../agents/build/policy.mjs'
@@ -14,6 +17,7 @@ import Hall from '../old/src/scenes/about/hammerschlag/hammerschlag'
 import {batch} from './batch'
 import {island,furniture,stoneWalls} from './island'
 import {dragon} from './bots'
+import {vision} from './vision'
 import {physics,local} from './physics.mjs'
 import {create,beats,script,height,level} from './fort.mjs'
 
@@ -31,13 +35,16 @@ function shade(parent,w,d){
 }
 
 const query=new URLSearchParams(location.search)
+const full=query.has('full')
 const liveScale=.98
-const building=query.has('build')
+const physical=query.has('stockade')
+const quadStudent=physical&&query.has('quad')
+const building=!physical&&query.has('build')
 const modes=['mixed','ring','scatter','rows','hall','clusters','lanes','quad']
 const layoutName=query.get('layout')||(query.has('scatter')?'scatter':'ring')
 const mode=modes.includes(layoutName)?layoutName:'ring'
 const stageFor=seed=>mode==='mixed'?6+Math.abs(Math.floor(seed))%5:4+modes.indexOf(mode)
-const trained=building||query.has('agents')&&!query.has('first')&&!query.has('linear')
+const trained=building||!physical&&query.has('agents')&&!query.has('first')&&!query.has('linear')
 const openPolicy=trained&&query.has('open')&&!query.has('previous')
 function LearnedArena(){
   const file=building?(mode==='quad'?(query.has('solo')?'fountain.json':'team.json'):'placement.json'):openPolicy?(query.has('scratch')?'open.bin':'bootstrap.bin'):'actors.bin'
@@ -50,7 +57,7 @@ function Arena({weights}){
   const asset=useLoader(GLTFLoader,'body.glb').scene.getObjectByName('Dragon')
   useFrame((_,dt)=>loop.current?.frame(dt))
   useLayoutEffect(()=>{
-    camera.zoom=Math.min(size.width/31.8,size.height/25.6)*(building&&mode==="quad"?11/12.5:1)
+    camera.zoom=Math.min(size.width/31.8,size.height/25.6)*((full||quadStudent||building&&mode==="quad")?11/12.5:1)
     camera.updateProjectionMatrix()
     if(loop.current){
       loop.current.controls.minZoom=camera.zoom*.6
@@ -79,14 +86,15 @@ function Arena({weights}){
       if(c)m.material.color.set(c)
     })
     batch(hall.current)
-    const isQuad=building&&mode==="quad"
-    island(g,isQuad)
+    const isQuad=(quadStudent||building&&mode==="quad")
+    island(g,isQuad||full, !full)
     const water=isQuad?fountain(g):null
     const updatePillars=isQuad?courtyard(g):null
     const abyss=shade(g,17,12)
     abyss.position.y=-14.2
     const params=query
-    const live=building||params.has('agents')
+    const port=full?player():null
+    const live=full||physical||building||params.has('agents')
     const preview=!live&&params.has('physics')
     const joining=preview&&params.get('physics')==='join'
     if(preview){
@@ -98,8 +106,39 @@ function Arena({weights}){
       }
     }
     const legacy=live&&params.has('first')
-    let seed=Number(params.get(building?'build':'agents'))||Math.floor(Math.random()*1000000)
-    const newRound=()=>building?builderRound(seed,weights,stageFor(seed)):openPolicy?openRound(seed,weights):trained?neuralRound(seed,weights,params.has('open')):round(seed,legacy)
+    let seed=Number(params.get(full?'full':physical?'stockade':building?'build':'agents'))||Math.floor(Math.random()*1000000)
+    function syncSeed(){
+      if(full){
+        const url=new URL(location.href)
+        url.searchParams.set('full',seed)
+        history.replaceState(null,'',url)
+        $('#help').textContent='OpenAI Full · Matter.js · Seed '+seed
+        return
+      }
+      if(!physical)return
+      const url=new URL(location.href)
+      url.searchParams.set('stockade',seed)
+      history.replaceState(null,'',url)
+      $('#joins').href=quadStudent?'?stockade='+seed+'&quad'+(params.has('fixed')?'':'&fixed'):'?stockade='+seed+(params.has('student')?'&student':'')+(params.has('sides')?'':'&sides')
+    }
+    if(physical){
+      $('#help').textContent=params.has('student')?'Learned builders · 360° sight':'2 vs 2 · Physical hedges · 360° sight'
+      if(quadStudent)$('#help').textContent='Quad patterns · '+(params.has('fixed')?'Fixed lengths':'Variable lengths')
+      $('#joins').textContent=quadStudent?(params.has('fixed')?'Variable lengths':'Fixed lengths'):params.has('sides')?'Scattered':'One per side'
+      syncSeed()
+      $('#scene').setAttribute('aria-label','Two blue dragons dragging hedges to hide from two orange dragons')
+    }
+    if(full){
+      syncSeed()
+      $('#scene').setAttribute('aria-label','Two blue hiders and two orange seekers playing on a campus with hedges, stone walls and two ramps')
+      $('#fullDemo').hidden=true
+      $('#joins').textContent='Quad'
+      $('#joins').href='?stockade=6000013&quad'
+      $('#physics').textContent='Policy source'
+      $('#physics').href='https://github.com/openai/multi-agent-emergence-environments'
+
+    }
+    const newRound=()=>full?port.round(seed):physical?physicalRound(seed,quadStudent?(params.has('fixed')?'quad-fixed':'quad'):!params.has('sides'),quadStudent||params.has('student')?student:undefined):building?builderRound(seed,weights,stageFor(seed)):openPolicy?openRound(seed,weights):trained?neuralRound(seed,weights,params.has('open')):round(seed,legacy)
     let match=live?newRound():null,summary='Live · Hiders preparing'
     if(trained){
       $('#help').textContent='Recurrent PPO · 2 vs 2'
@@ -144,9 +183,11 @@ function Arena({weights}){
     if(preview)setupPreview()
     // Geometry uses the canonical dimensions. A randomized world may already
     // have exchanged width and depth to describe its rotated collision box.
-    const objects=furniture(g,building?Array.from({length:isQuad?8:5},()=>({w:5,d:isQuad ? .95 : .8})):create().pieces)
+    const objects=furniture(g,full?Array.from({length:9},()=>({w:6.05,d:.55})):physical&&!quadStudent?world.pieces:building||quadStudent?Array.from({length:isQuad?8:5},()=>({w:5,d:isQuad ? .95 : .8})):create().pieces)
     const wedge=isQuad?furniture(g,world.ramps)[0]:null
-    const updateStones=building?stoneWalls(g,isQuad?8:4):null
+    const slopes=full?furniture(g,[{wedge:true},{wedge:true}]):[]
+    let lastWalls
+    const updateStones=full?stoneWalls(g,6):building||quadStudent?stoneWalls(g,isQuad?8:4):null
     function syncLayout(){
       updateStones?.(world.stones)
       updatePillars?.(world.stones)
@@ -155,13 +196,14 @@ function Arena({weights}){
     syncLayout()
     const dragons=world.actors.map(a=>dragon(g,a.id,shade,asset))
     for(const d of dragons)d.root.scale.setScalar(sim||live&&!legacy ? liveScale : 1.05)
+    const sight=full||physical?null:vision(g,dragons,camera,gl.domElement,invalidate)
     const cursor=new T.Mesh(new T.RingGeometry(.78,.88,48),new T.MeshBasicMaterial({color:'#fff6b5',side:T.DoubleSide}))
     cursor.rotation.x=-Math.PI/2
     g.add(cursor)
     const pressed=new Set()
     let message='',until=0
     function reset(){
-      if(live)match=newRound()
+      if(live){syncSeed();match=newRound()}
       world=match?.view??create();time=0;until=0;pressed.clear()
       syncLayout()
       sim=null
@@ -243,8 +285,9 @@ function Arena({weights}){
     function frame(delta){
       const dt=Math.min(live&&!legacy ? .125 : .05,delta)
       controls.update()
+      if(full&&paused)summary=match.sample(time)
       if(!paused){
-        time+=dt
+        time=full?Math.min(time+dt,match.available):time+dt
         if(live&&time>=match.duration){seed++;reset()}
         if(!live&&!manual&&time>=(preview?5.3:26))reset()
         if(manual)input(dt)
@@ -258,6 +301,24 @@ function Arena({weights}){
       if(sim)for(const d of dragons)d.root.scale.setScalar(liveScale)
       const title=live||(preview&&!manual)?summary:manual?(time<until?message:(who.team==='blue'?'Hider ':'Seeker ')+(1+selected%2)+(who.held?' · Holding '+(who.held.stair?'stairs':'hedge'):'')):beats.findLast(([at])=>time>=at)[1]
       if($('#status').textContent!==title)$('#status').textContent=title
+      if(full){
+        if(world.stones!==lastWalls){
+          lastWalls=world.stones
+          updateStones(world.stones)
+          gl.shadowMap.needsUpdate=true
+        }
+        objects.forEach((obj,i)=>{obj.visible=i<world.pieces.length})
+        slopes.forEach((obj,i)=>{
+          const p=world.ramps[i]
+          obj.visible=!!p
+          if(!p)return
+          obj.position.set(p.x,0,p.z)
+          obj.rotation.y=p.yaw
+          obj.scale.set(p.width/height,1,p.depth/height)
+          obj.children[0].material.emissive.setHex(p.held?0x463312:p.lock?0x143322:0)
+        })
+        gl.shadowMap.needsUpdate=true
+      }
       if(wedge){
         const p=world.ramps[0]
         if(wedge.position.x!==p.x||wedge.position.z!==p.z||wedge.rotation.y!==p.yaw)gl.shadowMap.needsUpdate=true
@@ -266,17 +327,20 @@ function Arena({weights}){
       }
       world.pieces.forEach((p,i)=>{
         const root=objects[i]
-        if(building)root.children[0].scale.x=p.width/5
-        const yaw=p.yaw??p.angle*Math.PI/2
+        if(building||quadStudent)root.children[0].scale.x=p.width/5
+        if(full)root.scale.set(Math.max(p.width,p.depth)/6.05,1,Math.min(p.width,p.depth)/.55)
+        const yaw=(p.yaw??p.angle*Math.PI/2)+(full&&p.depth>p.width?Math.PI/2:0)
         if(root.position.x!==p.x||root.position.z!==p.z||root.rotation.y!==yaw)gl.shadowMap.needsUpdate=true
         root.position.set(p.x,0,p.z)
         root.rotation.y=yaw
-        root.children[0].material.emissive.setHex(p.held?0x463312:0)
+        root.children[0].material.emissive.setHex(p.held?0x463312:full&&p.lock?(p.lock==="blue"?0x09254a:0x491209):0)
       })
       cursor.visible=manual
       cursor.position.set(who.x,who.y+.032,who.z)
       world.actors.forEach((a,i)=>{
         const d=dragons[i]
+        if(physical)d.root.visible=!a.waiting
+        if(full)d.root.visible=world.ramps.length>0
         const elapsed=paused?0:dt
         const climbing=world.ramps?.find(p=>local(p,a).gap===0)??world.pieces.find(p=>p.stair&&(sim||trained?local(p,a).gap===0:Math.abs(a.x-p.x)<p.w/2&&Math.abs(a.z-p.z)<p.d/2))
         let y=a.y
@@ -286,11 +350,11 @@ function Arena({weights}){
         }
         d.root.position.set(a.x,y,a.z)
         d.heading=a.heading
-        d.caught=building?!!a.found:(!manual&&time>=23.2||trained&&summary.startsWith('Seeker'))&&!d.seeker
+        d.caught=full?false:physical||building?!!a.found:(!manual&&time>=23.2||trained&&summary.startsWith('Seeker'))&&!d.seeker
         // Cap the running cadence instead of cycling the paws five times per second.
         const gait=live&&!legacy?Math.min(a.speed,3.65):a.speed
         d.pose(time,elapsed,gait,(!live&&!manual&&time>=23.2||trained&&summary.startsWith('Seeker'))&&d.seeker,
-          !manual&&(trained?summary.startsWith('Building'):time<(live?2:12.5))&&d.seeker,
+           !manual&&(full?time<12.96:trained?summary.startsWith('Building'):time<(live?2:12.5))&&d.seeker,
           !d.seeker&&(trained?summary.startsWith('Cover ready'):!live&&!manual&&time>=12.3&&time<21))
         if(climbing&&!a.found){
           const tilt=(climbing.wedge ? .7 : .38)*Math.cos(a.heading-(climbing.yaw??climbing.angle*Math.PI/2))
@@ -299,9 +363,10 @@ function Arena({weights}){
         }
         d.shadow.visible=!climbing
       })
+      sight?.update(world)
     }
     loop.current={frame,controls}
-    return ()=>{controls.dispose();window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',blur)}
+    return ()=>{port?.dispose();sight?.dispose();controls.dispose();window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',blur)}
   },[camera,gl,invalidate,asset,weights])
   return <>
     <hemisphereLight args={['#fff9ed','#f2e9dd',1.92]}/>

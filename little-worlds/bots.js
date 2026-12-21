@@ -29,6 +29,7 @@ function taper(profile){
   return geo
 }
 const horn=taper([[.105,0,0],[.092,.082,0],[.058,.185,-.045],[.021,.265,-.116],[0,.27,-.13]])
+const claw=taper([[.042,0,0],[.039,.044,0],[.026,.081,.009],[.011,.104,.024],[0,.111,.032]])
 const ear=taper([[.077,0,0],[.13,.09,0],[.11,.2,-.04],[.04,.32,-.09],[0,.355,-.12]])
 const outline=new T.Shape()
 outline.moveTo(0,0)
@@ -65,6 +66,12 @@ export function dragon(parent,index,shade,template){
   skin.receiveShadow=true
   skin.frustumCulled=false
   const [body,head,rudder,tip,...feet]=skin.skeleton.bones
+  for(const paw of feet){
+    for(const side of [-1,1]){
+      const nail=part(paw,claw,ivory,side*.054,-.035,.177)
+      nail.rotation.set(Math.PI/2,side*.11,0,'YXZ')
+    }
+  }
   const features=group(head)
   const eyes=group(head,0,.167,.411)
   for(const side of [-1,1]){

@@ -3,7 +3,7 @@ import {height,limit as defaultLimit,north,steps} from './fort.mjs'
 
 const {Bodies,Body,Composite,Constraint,Engine,Vector}=Matter
 const freeDrag=.065,carryDrag=.01
-const scale=50, tick=1/120, size=1.15
+const scale=50, tick=1/120
 const clamp=(x,r)=>Math.max(-r,Math.min(r,x))
 const point=(x,z)=>({x:x*scale,y:z*scale})
 
@@ -25,7 +25,7 @@ function surface(p,q){
 export const quadTip=.18
 export function core(p){
   if(p.stair)return [p.width,p.depth]
-  const tip=p.lightweight?quadTip:.1
+  const tip=p.tipInset??(p.lightweight?quadTip:.1)
   return [p.width-2*(p.width>p.depth?tip:.04),p.depth-2*(p.depth>p.width?tip:.04)]
 }
 
@@ -70,6 +70,7 @@ function joins(p,pieces){
 // One isolated simulation per arena. Inputs are velocities in world units/s,
 // plus a signed turn command. A grab persists across calls until released.
 export function physics(world,seekerScale=1,moveScale=1){
+  const size=world.actorRadius??1.15,reach=world.reach??1.45
   const limit=world.limit??defaultLimit,span=2*limit+4
   const engine=Engine.create({gravity:{x:0,y:0,scale:0},positionIterations:10,velocityIterations:8})
   const bodies=new Map(),grips=new Map(),staticWalls=new Map()
@@ -80,7 +81,7 @@ export function physics(world,seekerScale=1,moveScale=1){
   const box=(x,z,w,d,opts)=>Bodies.rectangle(x*scale,z*scale,w*scale,d*scale,{slop:.01,...opts})
   // The island perimeter must also contain the foliage, even at a diagonal.
   const hedgeBit=1<<8, rimBit=1<<9
-  const rimOffset=pieces.some(p=>p.lightweight)?1-Math.hypot(quadTip,.04):.89
+  const rimOffset=world.tipInset!==undefined?1-Math.hypot(world.tipInset,.04):pieces.some(p=>p.lightweight)?1-Math.hypot(quadTip,.04):.89
   for(const sign of [-1,1]){
     const rim={isStatic:true,collisionFilter:{category:rimBit,mask:hedgeBit,group:0}}
     add(box(sign*(limit+rimOffset),0,2,span,rim))
@@ -97,7 +98,7 @@ export function physics(world,seekerScale=1,moveScale=1){
     staticWalls.set(p,b)
     add(b)
   }
-  for(const p of north)add(box(p.x,p.z,p.w,p.d,{isStatic:true}))
+  for(const p of world.buildings??north)add(box(p.x,p.z,p.w,p.d,{isStatic:true}))
   for(const p of pieces){
     p.width=p.angle%2?p.d:p.w
     p.depth=p.angle%2?p.w:p.d
@@ -167,7 +168,7 @@ export function physics(world,seekerScale=1,moveScale=1){
     return alignOnRelease&&align(p,goal)
   }
   function nearest(a){
-    return a.held??pieces.filter(p=>!p.fixed&&local(p,a).gap<=1.45)
+    return a.held??pieces.filter(p=>!p.fixed&&local(p,a).gap<=reach)
       .sort((p,q)=>local(p,a).gap-local(q,a).gap)[0]
   }
   function legal(a){
@@ -178,7 +179,7 @@ export function physics(world,seekerScale=1,moveScale=1){
   function action(a,key,goal,target){
     if(key==='grab'&&a.held)return release(a)?'Aligned':'Released'
     const p=target??nearest(a)
-    if(target&&(!pieces.includes(p)||p.fixed||local(p,a).gap>1.45||a.held&&a.held!==p))return 'Out of reach'
+    if(target&&(!pieces.includes(p)||p.fixed||local(p,a).gap>reach||a.held&&a.held!==p))return 'Out of reach'
     if(!p)return 'Move closer to a hedge or stairs'
     if(p.lock&&p.lock!==a.team)return 'Locked by the other team'
     if(p.held&&p.held!==a)return 'Already held'
@@ -226,9 +227,10 @@ export function physics(world,seekerScale=1,moveScale=1){
       if(a.found||a.waiting)continue
       const cmd=inputs[a.id]??{}, b=bodies.get(a)
       const x=cmd.x||0,z=cmd.z||0
-      const k=moveScale*scale/60/Math.max(1,Math.hypot(x,z)/5.4)*(a.team==='orange'?seekerScale:1)
+      const k=moveScale*scale/60/Math.max(1,Math.hypot(x,z)/(world.maxSpeed??5.4))*(a.team==='orange'?seekerScale:1)
       const velocity=Body.getVelocity(b)
-      Body.setVelocity(b,{x:velocity.x*.83+x*k*.17,y:velocity.y*.83+z*k*.17})
+      const blend=world.driveBlend??.17,retain=1-blend
+      Body.setVelocity(b,{x:velocity.x*retain+x*k*blend,y:velocity.y*retain+z*k*blend})
       if(a.held){
         // Let the grip swivel with the face, so the joint cannot wind up
         // and pull the dragon through the wall when it turns against a corner.
@@ -238,7 +240,7 @@ export function physics(world,seekerScale=1,moveScale=1){
       }
       if(a.held&&(cmd.turn||cmd.angular!==undefined)){
         const prop=bodies.get(a.held)
-        const goal=-(cmd.angular??Math.sign(cmd.turn))*1.7/60
+        const goal=-(cmd.angular??Math.sign(cmd.turn))*(world.turnRate??1.7)/60
         Body.setAngularVelocity(prop,Body.getAngularVelocity(prop)*.91+goal*.09)
       }
       // Allow entry at the low edge, or from an equal-height surface.
