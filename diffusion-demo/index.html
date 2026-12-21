@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hamerschlag Hall · A diffusion study</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:white;color:#242424;font:17px Georgia,serif;display:grid;min-height:100svh;place-items:center}
+main{width:min(94vw,920px,101vh);padding:28px 0}
+header,footer{display:flex;justify-content:space-between;align-items:center;margin:0 5%;gap:12px}
+h1{font-size:clamp(24px,4vw,38px);font-weight:normal;margin:0 0 5px;letter-spacing:-.04em}
+small,a{font-size:14px;font-style:italic;color:#666}
+a{text-underline-offset:3px}
+canvas{width:100%;display:block;cursor:crosshair;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer;background:white;border:1px solid #ccc;border-radius:24px;padding:8px 16px}
+button:hover{background:#f4f4f4}
+input{accent-color:#333;min-width:0;flex:1;cursor:pointer}
+footer{border-top:1px solid #ddd;padding-top:16px}
+p{margin:20px 5% 0;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+@media(max-width:550px){body{font-size:15px}small,a{font-size:13px}button{padding:7px 10px}}
+</style>
+<main>
+<header><div><h1>Hamerschlag Hall</h1><small>Carnegie Mellon University, Pittsburgh</small></div><button id="replay">↻ Replay</button></header>
+<canvas width="1600" height="1120" aria-label="Grayscale particles forming Hamerschlag Hall"></canvas>
+<footer><button id="play">Pause</button><label for="progress">Noise</label><input type="range" min="0" max="1000" value="0" id="progress" aria-label="Denoising progress">Image</footer>
+<p><small id="hint">Loading the score field…</small><small>Adapted from <a href="https://commons.wikimedia.org/wiki/File:The_Mall_Carnegie_Mellon.jpg">Asamudra’s photo</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></small></p>
+</main>
+<script type="module" src="demo.js"></script>
+</html>
