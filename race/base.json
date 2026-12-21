@@ -1,0 +1,291 @@
+{
+  "stage": "base",
+  "maxSpeed": 16,
+  "timePenalty": 2.4,
+  "wallPenalty": 0.36,
+  "grassPenalty": 4,
+  "centerPenalty": 0.06,
+  "handling": {
+    "blueSpeed": 15.5,
+    "redSpeed": 16,
+    "blueSteer": 0.66,
+    "redSteer": 0.47
+  },
+  "weights": [
+    19.824070933579325,
+    8.797978234887042,
+    -0.3831351270001359,
+    0.000146967895084729,
+    17.303279023160723,
+    1.0514509118694817,
+    0.18099524652565854,
+    1.4178874232496335,
+    0.042759634351854786,
+    0.4456015162248587,
+    0.04
+  ],
+  "start": {
+    "score": 103.06698514424123,
+    "time": 21.37801003162438,
+    "progress": 1,
+    "peakSpeed": 15.34318216390952,
+    "grassSeconds": 0,
+    "centerSeconds": 10.429846331004478,
+    "walls": 0,
+    "contacts": 0,
+    "finish": 1,
+    "clean": 1,
+    "seconds": 21.37801003162438,
+    "n": 12
+  },
+  "metrics": {
+    "score": 112.98274403112869,
+    "time": 17.274993602658114,
+    "progress": 1,
+    "peakSpeed": 15.500000000000002,
+    "grassSeconds": 0,
+    "centerSeconds": 8.287855374863945,
+    "walls": 0.16666666666666666,
+    "contacts": 0,
+    "finish": 1,
+    "clean": 0.8333333333333334,
+    "seconds": 17.274993602658114,
+    "n": 12
+  },
+  "history": [
+    {
+      "round": 1,
+      "train": 111.99421649899627,
+      "validation": {
+        "score": 111.52933771583264,
+        "time": 17.898643294410288,
+        "progress": 1,
+        "peakSpeed": 15.486636798264227,
+        "grassSeconds": 0,
+        "centerSeconds": 8.565306293044738,
+        "walls": 0,
+        "contacts": 0,
+        "finish": 1,
+        "clean": 1,
+        "seconds": 17.898643294410288,
+        "n": 12
+      }
+    },
+    {
+      "round": 2,
+      "train": 109.1315961796072,
+      "validation": {
+        "score": 111.52933771583264,
+        "time": 17.898643294410288,
+        "progress": 1,
+        "peakSpeed": 15.486636798264227,
+        "grassSeconds": 0,
+        "centerSeconds": 8.565306293044738,
+        "walls": 0,
+        "contacts": 0,
+        "finish": 1,
+        "clean": 1,
+        "seconds": 17.898643294410288,
+        "n": 12
+      }
+    },
+    {
+      "round": 3,
+      "train": 109.88370296673361,
+      "validation": {
+        "score": 111.52933771583264,
+        "time": 17.898643294410288,
+        "progress": 1,
+        "peakSpeed": 15.486636798264227,
+        "grassSeconds": 0,
+        "centerSeconds": 8.565306293044738,
+        "walls": 0,
+        "contacts": 0,
+        "finish": 1,
+        "clean": 1,
+        "seconds": 17.898643294410288,
+        "n": 12
+      }
+    },
+    {
+      "round": 4,
+      "train": 111.39769564982998,
+      "validation": {
+        "score": 111.52933771583264,
+        "time": 17.898643294410288,
+        "progress": 1,
+        "peakSpeed": 15.486636798264227,
+        "grassSeconds": 0,
+        "centerSeconds": 8.565306293044738,
+        "walls": 0,
+        "contacts": 0,
+        "finish": 1,
+        "clean": 1,
+        "seconds": 17.898643294410288,
+        "n": 12
+      }
+    },
+    {
+      "round": 5,
+      "train": 109.56219067917311,
+      "validation": {
+        "score": 111.52933771583264,
+        "time": 17.898643294410288,
+        "progress": 1,
+        "peakSpeed": 15.486636798264227,
+        "grassSeconds": 0,
+        "centerSeconds": 8.565306293044738,
+        "walls": 0,
+        "contacts": 0,
+        "finish": 1,
+        "clean": 1,
+        "seconds": 17.898643294410288,
+        "n": 12
+      }
+    },
+    {
+      "round": 6,
+      "train": 113.63599354810877,
+      "validation": {
+        "score": 111.52933771583264,
+        "time": 17.898643294410288,
+        "progress": 1,
+        "peakSpeed": 15.486636798264227,
+        "grassSeconds": 0,
+        "centerSeconds": 8.565306293044738,
+        "walls": 0,
+        "contacts": 0,
+        "finish": 1,
+        "clean": 1,
+        "seconds": 17.898643294410288,
+        "n": 12
+      }
+    },
+    {
+      "round": 7,
+      "train": 109.22258700156434,
+      "validation": {
+        "score": 112.52268983004619,
+        "time": 17.48709232164397,
+        "progress": 1,
+        "peakSpeed": 15.500000000000002,
+        "grassSeconds": 0,
+        "centerSeconds": 8.471476633471495,
+        "walls": 0,
+        "contacts": 0,
+        "finish": 1,
+        "clean": 1,
+        "seconds": 17.48709232164397,
+        "n": 12
+      }
+    },
+    {
+      "round": 8,
+      "train": 112.7678265895896,
+      "validation": {
+        "score": 112.52268983004619,
+        "time": 17.48709232164397,
+        "progress": 1,
+        "peakSpeed": 15.500000000000002,
+        "grassSeconds": 0,
+        "centerSeconds": 8.471476633471495,
+        "walls": 0,
+        "contacts": 0,
+        "finish": 1,
+        "clean": 1,
+        "seconds": 17.48709232164397,
+        "n": 12
+      }
+    },
+    {
+      "round": 9,
+      "train": 111.64718562910643,
+      "validation": {
+        "score": 112.52268983004619,
+        "time": 17.48709232164397,
+        "progress": 1,
+        "peakSpeed": 15.500000000000002,
+        "grassSeconds": 0,
+        "centerSeconds": 8.471476633471495,
+        "walls": 0,
+        "contacts": 0,
+        "finish": 1,
+        "clean": 1,
+        "seconds": 17.48709232164397,
+        "n": 12
+      }
+    },
+    {
+      "round": 10,
+      "train": 111.9146668749681,
+      "validation": {
+        "score": 112.82201534991798,
+        "time": 17.364521166340435,
+        "progress": 1,
+        "peakSpeed": 15.500000000000002,
+        "grassSeconds": 0,
+        "centerSeconds": 8.385564181083229,
+        "walls": 0,
+        "contacts": 0,
+        "finish": 1,
+        "clean": 1,
+        "seconds": 17.364521166340435,
+        "n": 12
+      }
+    },
+    {
+      "round": 11,
+      "train": 110.82246997894357,
+      "validation": {
+        "score": 112.98274403112869,
+        "time": 17.274993602658114,
+        "progress": 1,
+        "peakSpeed": 15.500000000000002,
+        "grassSeconds": 0,
+        "centerSeconds": 8.287855374863945,
+        "walls": 0.16666666666666666,
+        "contacts": 0,
+        "finish": 1,
+        "clean": 0.8333333333333334,
+        "seconds": 17.274993602658114,
+        "n": 12
+      }
+    },
+    {
+      "round": 12,
+      "train": 113.30129408694587,
+      "validation": {
+        "score": 112.98274403112869,
+        "time": 17.274993602658114,
+        "progress": 1,
+        "peakSpeed": 15.500000000000002,
+        "grassSeconds": 0,
+        "centerSeconds": 8.287855374863945,
+        "walls": 0.16666666666666666,
+        "contacts": 0,
+        "finish": 1,
+        "clean": 0.8333333333333334,
+        "seconds": 17.274993602658114,
+        "n": 12
+      }
+    },
+    {
+      "round": 13,
+      "train": 110.93146311002157,
+      "validation": {
+        "score": 112.98274403112869,
+        "time": 17.274993602658114,
+        "progress": 1,
+        "peakSpeed": 15.500000000000002,
+        "grassSeconds": 0,
+        "centerSeconds": 8.287855374863945,
+        "walls": 0.16666666666666666,
+        "contacts": 0,
+        "finish": 1,
+        "clean": 0.8333333333333334,
+        "seconds": 17.274993602658114,
+        "n": 12
+      }
+    }
+  ]
+}

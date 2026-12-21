@@ -1,0 +1,118 @@
+{
+  "1": {
+    "base": {
+      "score": 113.01574538505622,
+      "time": 17.281671935718755,
+      "progress": 1,
+      "peakSpeed": 15.500000000000004,
+      "grassSeconds": 0,
+      "centerSeconds": 8.320699486979573,
+      "walls": 0.025,
+      "contacts": 0,
+      "finish": 1,
+      "clean": 0.9875,
+      "seconds": 17.281671935718755,
+      "n": 80
+    },
+    "selfplay": {
+      "score": 112.90744528413067,
+      "time": 17.3262292427164,
+      "progress": 1,
+      "peakSpeed": 15.500000000000004,
+      "grassSeconds": 0,
+      "centerSeconds": 8.493408889165076,
+      "walls": 0,
+      "contacts": 0,
+      "finish": 1,
+      "clean": 1,
+      "seconds": 17.3262292427164,
+      "n": 80
+    }
+  },
+  "2": {
+    "base": {
+      "score": 106.69318817564545,
+      "time": 17.511364512409482,
+      "progress": 1,
+      "peakSpeed": 15.744454086611995,
+      "grassSeconds": 0.005208333333333333,
+      "centerSeconds": 8.00501472434437,
+      "walls": 0.6875,
+      "contacts": 1.6875,
+      "finish": 1,
+      "clean": 0.175,
+      "seconds": 17.511364512409482,
+      "n": 80
+    },
+    "selfplay": {
+      "score": 108.2750046480199,
+      "time": 18.189778011382117,
+      "progress": 1,
+      "peakSpeed": 15.747756796552883,
+      "grassSeconds": 0.0019791666666666664,
+      "centerSeconds": 6.985885411050622,
+      "walls": 0.4125,
+      "contacts": 1.2,
+      "finish": 1,
+      "clean": 0.3,
+      "seconds": 18.189778011382117,
+      "n": 80
+    }
+  },
+  "handling": {
+    "blueSpeed": 15.5,
+    "redSpeed": 16,
+    "blueSteer": 0.66,
+    "redSteer": 0.47
+  },
+  "existing": {
+    "maps": 250,
+    "races": 500,
+    "counts": {
+      "blueInsideBlueWin": 144,
+      "blueInsideRedWin": 106,
+      "redInsideBlueWin": 95,
+      "redInsideRedWin": 155
+    },
+    "unresolved": 0,
+    "bothFinished": 500,
+    "leadChange": 0.35,
+    "carContact": 0.696,
+    "wallContact": 0.366
+  },
+  "sampled": {
+    "maps": 1750,
+    "races": 3500,
+    "counts": {
+      "blueInsideBlueWin": 954,
+      "blueInsideRedWin": 796,
+      "redInsideBlueWin": 719,
+      "redInsideRedWin": 1031
+    },
+    "unresolved": 0,
+    "bothFinished": 3500,
+    "leadChange": 0.33714285714285713,
+    "carContact": 0.6308571428571429,
+    "wallContact": 0.3637142857142857
+  },
+  "joint": {
+    "blueInsideBlueWin": 0.2745,
+    "blueInsideRedWin": 0.2255,
+    "redInsideBlueWin": 0.2035,
+    "redInsideRedWin": 0.2965
+  },
+  "parked": {
+    "score": 110.24337881659446,
+    "time": 18.424705493276853,
+    "progress": 1,
+    "peakSpeed": 15.720059360712492,
+    "grassSeconds": 0.0006249999999999999,
+    "centerSeconds": 6.963799992350914,
+    "walls": 0.325,
+    "contacts": 0,
+    "finish": 1,
+    "clean": 0.8875,
+    "seconds": 18.424705493276853,
+    "n": 80
+  }
+}

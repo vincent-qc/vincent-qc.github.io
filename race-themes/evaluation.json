@@ -1,0 +1,165 @@
+{
+  "1": {
+    "base": {
+      "score": 113.51432574197733,
+      "time": 16.931678941394576,
+      "progress": 1,
+      "peakSpeed": 15.329252885314641,
+      "grassSeconds": 0,
+      "centerSeconds": 8.254111138850172,
+      "corrections": 0.7188785019150103,
+      "walls": 0.125,
+      "contacts": 0,
+      "finish": 1,
+      "clean": 0.95,
+      "seconds": 16.931678941394576,
+      "n": 80
+    },
+    "selfplay": {
+      "score": 112.3426364408526,
+      "time": 17.487952929117927,
+      "progress": 1,
+      "peakSpeed": 15.241454568784926,
+      "grassSeconds": 0,
+      "centerSeconds": 9.049940198507105,
+      "corrections": 0.04600065196625811,
+      "walls": 0.075,
+      "contacts": 0,
+      "finish": 1,
+      "clean": 0.975,
+      "seconds": 17.487952929117927,
+      "n": 80
+    }
+  },
+  "2": {
+    "base": {
+      "score": 106.04406205404061,
+      "time": 16.98924000776872,
+      "progress": 1,
+      "peakSpeed": 15.556836578764699,
+      "grassSeconds": 0.030711805555555517,
+      "centerSeconds": 7.806441547854462,
+      "corrections": 0.6461443888816738,
+      "walls": 0.1375,
+      "contacts": 2.4875,
+      "finish": 1,
+      "clean": 0.1,
+      "seconds": 16.98924000776872,
+      "n": 80
+    },
+    "selfplay": {
+      "score": 94.9053126674332,
+      "time": 18.957663914992636,
+      "progress": 1,
+      "peakSpeed": 16.470776108885502,
+      "grassSeconds": 0.03338541666666663,
+      "centerSeconds": 7.620203943686752,
+      "corrections": 0.049064999796239295,
+      "walls": 0.0875,
+      "contacts": 6.55,
+      "finish": 1,
+      "clean": 0,
+      "seconds": 18.957663914992636,
+      "n": 80
+    }
+  },
+  "bridgeWidth": 1.92,
+  "handling": {
+    "blueSpeed": 15.5,
+    "redSpeed": 16,
+    "trailingBoost": 1.5,
+    "slipstream": true,
+    "blueSteer": 0.66,
+    "redSteer": 0.47
+  },
+  "existing": {
+    "maps": 250,
+    "races": 500,
+    "counts": {
+      "blueInsideBlueWin": 136,
+      "blueInsideRedWin": 114,
+      "redInsideBlueWin": 102,
+      "redInsideRedWin": 148
+    },
+    "unresolved": 0,
+    "bothFinished": 500,
+    "meanFinishGap": 0.20611184685118675,
+    "meanPasses": 0.938,
+    "leadChange": 0.562,
+    "lateChange": 0.248,
+    "comeback": 0.172,
+    "carContact": 1,
+    "meanContacts": 6.676,
+    "meanCorrections": 0.1203401600032857,
+    "wallContact": 0.134,
+    "meanWallStrikes": 0.3,
+    "meanGrassSeconds": 0.04773333333333329
+  },
+  "sampled": {
+    "maps": 1750,
+    "races": 3500,
+    "counts": {
+      "blueInsideBlueWin": 893,
+      "blueInsideRedWin": 857,
+      "redInsideBlueWin": 737,
+      "redInsideRedWin": 1013
+    },
+    "unresolved": 0,
+    "bothFinished": 3500,
+    "meanFinishGap": 0.21101806868496134,
+    "meanPasses": 0.8988571428571429,
+    "leadChange": 0.5722857142857143,
+    "lateChange": 0.26142857142857145,
+    "comeback": 0.18228571428571427,
+    "carContact": 1,
+    "meanContacts": 6.563714285714286,
+    "meanCorrections": 0.132088248424189,
+    "wallContact": 0.14914285714285713,
+    "meanWallStrikes": 0.31514285714285717,
+    "meanGrassSeconds": 0.04918095238095247
+  },
+  "joint": {
+    "blueInsideBlueWin": 0.25725,
+    "blueInsideRedWin": 0.24275,
+    "redInsideBlueWin": 0.20975,
+    "redInsideRedWin": 0.29025
+  },
+  "parked": {
+    "score": 109.80221299023518,
+    "time": 18.528011951910194,
+    "progress": 1,
+    "peakSpeed": 14.978039171626298,
+    "grassSeconds": 0.0024131944444444426,
+    "centerSeconds": 7.508326653701445,
+    "corrections": 0.044770699768375596,
+    "walls": 0.1125,
+    "contacts": 0,
+    "finish": 1,
+    "clean": 0.9625,
+    "seconds": 18.528011951910194,
+    "n": 80
+  },
+  "withoutBoost": {
+    "maps": 2000,
+    "races": 4000,
+    "counts": {
+      "blueInsideBlueWin": 1301,
+      "blueInsideRedWin": 699,
+      "redInsideBlueWin": 618,
+      "redInsideRedWin": 1382
+    },
+    "unresolved": 0,
+    "bothFinished": 4000,
+    "meanFinishGap": 0.35446960191550564,
+    "meanPasses": 0.53625,
+    "leadChange": 0.35675,
+    "lateChange": 0.0075,
+    "comeback": 0.00175,
+    "carContact": 0.9415,
+    "meanContacts": 2.53725,
+    "meanCorrections": 0.1071685880307262,
+    "wallContact": 0.0865,
+    "meanWallStrikes": 0.2575,
+    "meanGrassSeconds": 0.043070833333333405
+  }
+}
