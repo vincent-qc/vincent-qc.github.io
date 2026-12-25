@@ -1,0 +1,261 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<link rel="icon" href="data:," />
+<title>CMU · Campus island</title>
+<style>
+  body {
+    margin: 0;
+    font: 14px system-ui;
+    color: #203749;
+    background: #edf2f6;
+    overflow: hidden;
+  }
+  canvas {
+    display: block;
+  }
+  header,
+  footer {
+    position: fixed;
+    z-index: 1;
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+    white-space: nowrap;
+  }
+  header {
+    top: 15px;
+    font-weight: 650;
+    font-size: 16px;
+  }
+  #roles {
+    display: inline-flex;
+    margin-left: 10px;
+    padding: 3px;
+    border-radius: 20px;
+    background: white;
+    vertical-align: middle;
+  }
+  #roles button {
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+  #hider[aria-pressed='true'] {
+    background: #266994;
+    color: white;
+  }
+  #seeker[aria-pressed='true'] {
+    background: #ad4128;
+    color: white;
+  }
+  small {
+    display: block;
+    font-weight: 450;
+    font-size: 12px;
+    color: #4c6271;
+    margin-top: 5px;
+  }
+  footer {
+    bottom: 18px;
+  }
+  nav {
+    padding: 5px;
+    background: white;
+    border-radius: 30px;
+    box-shadow: 0 3px 14px #263c5218;
+    display: flex;
+    gap: 2px;
+  }
+  button,
+  select {
+    border: 0;
+    background: none;
+    border-radius: 24px;
+    cursor: pointer;
+    font: 600 13px system-ui;
+    color: inherit;
+    padding: 9px 15px;
+  }
+  button:hover,
+  button[aria-pressed='true'] {
+    background: #dcebf1;
+  }
+  #play {
+    background: #156760;
+    color: white;
+  }
+  span {
+    position: fixed;
+    z-index: 1;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+    background: #263c4ee8;
+    color: white;
+    padding: 4px 9px;
+    border-radius: 6px;
+    white-space: nowrap;
+    font-weight: 550;
+    font-size: 12px;
+  }
+  span.open {
+    color: #435968;
+    background: none;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    font-size: 10px;
+  }
+  span.route {
+    background: #14645f;
+  }
+  @media (max-width: 700px) {
+    header {
+      font-size: 14px;
+    }
+    #roles button {
+      padding: 5px 9px;
+    }
+    button {
+      padding: 8px 5px;
+      font-size: 11px;
+    }
+    span,
+    span.open {
+      font-size: 8px;
+      padding: 2px 3px;
+      letter-spacing: 0;
+    }
+    small {
+      font-size: 10px;
+    }
+  }
+  @media (max-width: 400px) {
+    button {
+      padding: 8px 4px;
+      font-size: 10px;
+    }
+    nav {
+      gap: 0;
+    }
+  }
+
+  #transport {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    margin-bottom: 5px;
+  }
+  #transport[hidden] {
+    display: none;
+  }
+  #transport button,
+  #transport select {
+    padding: 7px 10px;
+    font-size: 12px;
+    background: white;
+    border-radius: 18px;
+  }
+  #transport select {
+    background: #183b4f;
+    color: white;
+  }
+  #transport button:hover {
+    background: #dcebf1;
+  }
+  #transport #rays[aria-pressed='true'] {
+    background: #d3e5ed;
+  }
+  #transport button:disabled {
+    opacity: 0.55;
+  }
+  #transport #pause {
+    min-width: 68px;
+  }
+  #transport #speed {
+    min-width: 50px;
+  }
+  nav {
+    justify-content: center;
+  }
+  #status {
+    font-variant-numeric: tabular-nums;
+  }
+  body.playing canvas {
+    transform: translateY(-17px);
+  }
+  body.playing header {
+    top: 12px;
+  }
+  body.playing footer {
+    bottom: 12px;
+  }
+  @media (max-width: 440px) {
+    #transport button,
+    #transport select {
+      padding: 6px;
+      font-size: 11px;
+    }
+    #transport #pause {
+      min-width: 56px;
+    }
+    #transport #speed {
+      min-width: 40px;
+    }
+    body.playing nav button {
+      padding: 8px 5px;
+      font-size: 10px;
+    }
+    #hint {
+      white-space: normal;
+      max-width: 95vw;
+    }
+  }
+  header {
+    width: 100%;
+  }
+  @media (max-width: 520px) {
+    #roles {
+      margin-left: 3px;
+    }
+    header {
+      font-size: 12px;
+    }
+  }
+</style>
+<body data-island>
+<header>
+  CMU &nbsp; / &nbsp; Campus island
+  <div id="roles" role="group" aria-label="Vision mode">
+    <button id="hider">Hider</button>
+    <button id="seeker">Seeker</button>
+  </div>
+  <small id="status">Ground level</small>
+</header>
+<footer>
+  <div id="transport" hidden>
+    <select
+      id="compare"
+      aria-label="Policy for this seed"
+      title="Replay this seed. Older policies have one seeker."
+    >
+      <option value="routes">Transformer</option>
+      <option value="baseline">Waypoints</option>
+      <option value="direct">Direct control</option>
+      <option value="local">Local rays</option>
+    </select>
+    <button id="rays" hidden title="Show the selected dragon’s vision">
+      Rays
+    </button>
+    <button id="pause">Pause</button>
+    <button id="speed" title="Change playback speed">1×</button>
+    <button id="replay" title="Restart this match">Replay</button>
+  </div>
+  <nav>
+    <button id="play" disabled>Self-play</button
+    ><button id="tour">Walk route</button><button id="vision">Vision</button
+    ><button id="topview">Top</button
+    ><button id="labels">Labels</button><button id="reset">Reset</button>
+  </nav>
+  <small id="hint">W accelerate · S brake · A / D steer · Drag to orbit</small>
+</footer>
+<script src="layout.js" defer></script>

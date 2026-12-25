@@ -95,7 +95,7 @@ export function dragon(parent,index,shade,template){
   })
   // Variance shadow maps also bake receivers. Keep moving dragons out of the static map.
   root.traverse(m=>{m.receiveShadow=false})
-  const actor={root,seeker,index,caught:false,heading:.24,back:body,head,paws:feet,shadow}
+  const actor={root,seeker,index,caught:false,heading:.24,back:body,head,eyes,rudder,tip,wings,paws:feet,shadow}
   let phase=index, run=0, crouch=0, droop=0, joy=0, lag=0
   actor.resetPose=()=>{
     phase=index
