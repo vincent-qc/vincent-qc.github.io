@@ -1,6 +1,6 @@
 import { motion } from "motion/react";
 import { useMediaQuery } from "usehooks-ts";
-import { fadeUp } from "../../animations/fade";
+import { fadeUp } from "../../lib/fade";
 
 export default function Namecard() {
   const isMobile = useMediaQuery("(max-width: 1260px)");

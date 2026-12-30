@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "little-rl-worlds"
+version = "0.1.0"
+description = "Train and record Gymnasium agents in Ski Mountain, SF Circuit and Campus Hide and Seek"
+readme = "GYM.md"
+requires-python = ">=3.10"
+dependencies = [
+    "gymnasium>=0.29.1,<2",
+    "numpy>=1.23",
+    "nodejs-wheel-binaries>=22.13.1,<25",
+]
+
+[project.optional-dependencies]
+train = ["stable-baselines3>=2.3,<3", "sb3-contrib>=2.3,<3"]
+video = ["playwright>=1.45,<2", "moviepy>=2.1,<3", "imageio-ffmpeg>=0.5", "pillow>=9.2"]
+
+# Keep the original relative imports intact. Ship only headless modules and
+# their policies, without the web build, training scripts or checkpoints.
+[tool.setuptools]
+packages = ["little_rl_worlds", "little_rl_worlds.runtime"]
+package-dir = {"little_rl_worlds.runtime" = "."}
+include-package-data = false
+
+[tool.setuptools.package-data]
+"little_rl_worlds" = ["assets/*.glb", "assets/*.txt", "assets/*/*.js", "assets/*/*.html"]
+"little_rl_worlds.runtime" = [
+    "lib/sim/*.mjs", "lib/util/random.mjs",
+    "ski/sim/course.mjs", "ski/sim/env.mjs", "ski/sim/gym.mjs", "ski/sim/neural.mjs", "ski/sim/reward.mjs",
+    "circuit/sim/agent.mjs", "circuit/sim/banks.mjs", "circuit/sim/districts.mjs",
+    "circuit/sim/drivers.mjs", "circuit/sim/env.mjs", "circuit/sim/gym.mjs", "circuit/sim/impacts.mjs",
+    "circuit/sim/landscape.mjs", "circuit/sim/limits.mjs", "circuit/sim/neural.mjs",
+    "circuit/sim/obstacles.mjs", "circuit/sim/physics.mjs", "circuit/sim/reward.mjs",
+    "circuit/sim/tiles.mjs", "agents/circuit/blue.json", "agents/circuit/red.json",
+    "campus/sim/bodies.mjs", "campus/sim/game.mjs", "campus/sim/routing.mjs",
+    "campus/sim/variant.mjs", "campus/sim/vision.mjs", "campus/sim/reward.mjs",
+    "campus/sim/gym.mjs", "campus/sim/layout.mjs", "campus/sim/navigation.mjs",
+    "campus/sim/routes.mjs", "campus/sim/temporal.mjs", "agents/campus/routes.json",
+]

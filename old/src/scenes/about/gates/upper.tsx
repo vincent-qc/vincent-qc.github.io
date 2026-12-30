@@ -86,14 +86,6 @@ export default function UpperLayerMesh({
         <cylinderGeometry args={[1, 1, 14]} />
         <meshStandardMaterial color={"#A0A0A0"} />
       </mesh>
-
-      {/* CMU */}
-      {/* <group>
-        <mesh position={[0, 11, 0]}>
-          <boxGeometry args={[28, 1, 28]} />
-          <meshStandardMaterial color={"#C41230"} />
-        </mesh>
-      </group> */}
     </group>
   );
 }

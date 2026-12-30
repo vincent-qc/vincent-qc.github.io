@@ -1,17 +1,15 @@
 import { OrbitControls } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
-import { Suspense, useEffect, useMemo, useState } from "react";
-import { useUnitSize } from "../hooks/useWindowSize";
-import { AsciiPostProcessing } from "../shaders/ascii";
-import { GlitchPostProcessing } from "../shaders/pixel";
-import { SketchPostProcessing } from "../shaders/sketch";
+import { Suspense, useEffect, useState } from "react";
+import { useWindowSize } from "usehooks-ts";
+import PostProcessing from "../shaders/PostProcessing";
 import { Page, usePageStore } from "../stores/page.store";
 import AboutScene from "./about/about";
 
 const CONTACT_EFFECTS = ["normal", "ascii", "sketch", "glitch"] as const;
 
 function Scene() {
-  const unit = useUnitSize();
+  const unit = useWindowSize().width / 70;
   const page = usePageStore((state) => state.page);
   const [contactEffectIndex, setContactEffectIndex] = useState(0);
 
@@ -40,12 +38,12 @@ function Scene() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page]);
 
-  const effect = useMemo(() => {
-    if (page === Page.ABOUT) return "normal";
-    if (page === Page.PROJECTS) return "ascii";
-    if (page === Page.CV) return "sketch";
-    if (page === Page.CONTACT) return CONTACT_EFFECTS[contactEffectIndex];
-  }, [page, contactEffectIndex]);
+  const effect =
+    page === Page.CONTACT
+      ? CONTACT_EFFECTS[contactEffectIndex]
+      : page === Page.PROJECTS
+        ? "ascii"
+        : "normal";
 
   return (
     <div className="relative flex h-full w-full items-center justify-center p-4">
@@ -66,14 +64,7 @@ function Scene() {
           minAzimuthAngle={0}
         />
 
-        {/* Post Processing */}
-        <SketchPostProcessing
-          enabled={effect === "sketch"}
-          threshold={0.075}
-          lineWidth={0.5}
-        />
-        <AsciiPostProcessing enabled={effect === "ascii"} charSize={4.0} />
-        <GlitchPostProcessing enabled={effect === "glitch"} intensity={0.6} />
+        <PostProcessing effect={effect} />
 
         {/* Lighting */}
         <ambientLight intensity={0.6} />

@@ -1,0 +1,164 @@
+/* Use type-* for size. Compose it with Tailwind weight, leading and color. */
+@theme static {
+  /* Worlds also reads this value before loading the 3D bundle. */
+  --breakpoint-island: 841px;
+}
+
+@theme {
+  --color-paper: var(--color-white);
+  --color-ink: var(--color-neutral-950);
+  --color-muted: var(--color-neutral-600);
+  --color-rule: var(--color-neutral-300);
+  --color-code: var(--color-neutral-100);
+
+  --text-small: 0.9375rem;
+  --text-content: var(--text-small);
+  --text-content-small: var(--text-sm);
+  --text-subtitle: 1.375rem;
+  --text-title: 2.5rem;
+  --leading-reading: 1.77;
+  --leading-heading: 1.3;
+
+  /* Use the same measure for the available space and the justified line. */
+  --container-reading: 28.5em;
+  --container-reading-wide: 35.5em;
+  --container-reading-full: 37.75em;
+}
+
+/* Responsive sizes only. Weight and line height stay independent. */
+@layer base {
+  :root {
+    @variant sm { --text-title: clamp(3.5rem, 4.4vw, 3.875rem); }
+    @variant lg {
+      --text-content: clamp(var(--text-base), 0.4375rem + 0.625vw, 1.21875rem);
+      --text-content-small: max(var(--text-small), var(--text-content) * 0.875);
+      --text-subtitle: 1.625rem;
+    }
+  }
+}
+
+/* Read only the size from the theme, including built-in sizes like type-xl. */
+@utility type-* {
+  font-size: --value(--text-*);
+}
+
+@layer components {
+  /* Typeface and optional ?font= previews. */
+  .portfolio {
+    @apply bg-paper text-ink;
+    font-family: "Lora", Georgia, serif;
+
+    &[data-font="crimson"] { font-family: "Crimson Text", Georgia, serif; }
+    &[data-font="source"] { font-family: "Source Serif 4", Georgia, serif; }
+    &[data-font="garamond"] { font-family: "EB Garamond", Georgia, serif; }
+  }
+
+  /* Shared page frame, section navigation and columns. */
+  .island-panel { @apply relative hidden h-full w-1/2 shrink-0 p-4 island:block; }
+  .portfolio-panel { @apply flex w-full flex-col gap-4 py-20 pl-10 pr-20 island:w-1/2 lg:gap-11 lg:pt-32; }
+  .portfolio-header { @apply flex flex-col items-end lg:gap-2; }
+  .portfolio-tabs { @apply flex flex-wrap justify-end gap-2 sm:gap-x-4 lg:gap-x-6; }
+  .portfolio-tab {
+    @apply relative cursor-pointer border-b-2 border-transparent focus-visible:outline-offset-6 lg:py-1;
+
+    & > svg {
+      position: absolute;
+      pointer-events: none;
+      left: -2px;
+      bottom: -7px;
+      @variant lg { bottom: -4px; }
+      width: calc(100% + 4px);
+      height: 10px;
+    }
+    & path {
+      /* Move the start of the dash along all three passes to erase the ink. */
+      stroke-dashoffset: -101;
+      @media (prefers-reduced-motion: no-preference) {
+        transition: stroke-dashoffset 270ms ease-in-out;
+      }
+    }
+  }
+  /* Hover and selection share a draw state so clicking never restarts the stroke. */
+  .portfolio-tab[data-underlined="true"] path {
+    stroke-dashoffset: 0;
+    transition: none;
+    @media (prefers-reduced-motion: no-preference) {
+      animation: draw-underline 360ms cubic-bezier(.3, .1, .35, 1);
+    }
+  }
+  @keyframes draw-underline {
+    from { stroke-dashoffset: 101; }
+    to { stroke-dashoffset: 0; }
+  }
+  .portfolio-body { @apply flex min-h-0 flex-col; }
+  .scroll-panel {
+    @apply p-4;
+    scrollbar-width: none;
+  }
+  .content-column { @apply lg:mx-[5%]; }
+
+  /* Shared text and link treatments. */
+  .paragraphs {
+    @apply space-y-[1lh] xl:text-pretty;
+    @apply @reading:max-w-reading @reading-wide:max-w-reading-wide @reading-full:max-w-reading-full;
+  }
+  .contact-row {
+    @apply mt-6 flex items-center gap-x-6 sm:gap-x-7;
+
+    & a { @apply transition-opacity hover:opacity-60; }
+    & img { @apply size-10; }
+  }
+  .section-heading { @apply flex items-baseline gap-4; }
+  .section-heading::after {
+    content: "";
+    height: 5px;
+    background: url("../assets/section-rule.svg") center / 100% 100% no-repeat;
+    flex: 1;
+    /* Center the 5px SVG on the first line’s cap height, measured from its baseline. */
+    position: relative;
+    bottom: calc(0.5cap - 2.5px);
+  }
+
+  /* Reserve space for the rule only beside the first line of a wrapping title. */
+  .writing-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+
+    & > a, &::after { grid-area: 1 / 1; }
+    & > a { z-index: 1; }
+    & > a::before {
+      content: "";
+      float: right;
+      width: clamp(2.5rem, 15%, 6rem);
+      height: 1em;
+    }
+    & > a > span {
+      background: var(--color-paper);
+      box-decoration-break: clone;
+      box-shadow: 1rem 0 var(--color-paper);
+    }
+  }
+
+  /* Standalone Markdown articles. */
+  .article-column { @apply mx-auto max-w-3xl px-6 py-10 lg:py-16; }
+  .writing {
+    @apply wrap-anywhere;
+
+    & > * + * { margin-top: 1em; }
+    & :is(h1, h2, h3, h4, h5, h6) { @apply font-bold leading-heading; }
+    & :is(h1, h2):not(:first-child) { font-size: 1.3em; }
+    & h3 { font-size: 1.15em; }
+    & a { @apply underline underline-offset-3; }
+    & ul { @apply list-disc; }
+    & ol { @apply list-decimal; }
+    & :is(ol, ul) { padding-left: 1.4em; }
+    & blockquote { @apply border-l-2 border-rule text-muted; padding-left: 1em; }
+    & code { @apply bg-code; font-size: 0.88em; }
+    & pre { @apply overflow-x-auto bg-code leading-normal; padding: 1em; }
+    & table { @apply block overflow-x-auto; }
+    & :is(th, td) { @apply border border-rule; padding: 0.25em 0.6em; }
+  }
+
+  /* Alternate compact About layout. */
+  .compact-column { @apply flex w-[40%] flex-col gap-4; }
+}

@@ -1,6 +1,6 @@
 import { motion } from "motion/react";
 import { useShallow } from "zustand/react/shallow";
-import { fadeUp } from "../../animations/fade";
+import { fadeUp } from "../../lib/fade";
 import { Page, usePageStore } from "../../stores/page.store";
 
 const NavbarButton = ({ text, page }: { text: string; page: Page }) => {
@@ -47,7 +47,6 @@ export default function Navbar() {
     >
       <NavbarButton text="who am i" page={Page.ABOUT} />
       <NavbarButton text="my work" page={Page.PROJECTS} />
-      {/* <NavbarButton text="reading" page={Page.READING} /> */}
       <NavbarButton text="reach me" page={Page.CONTACT} />
     </motion.div>
   );

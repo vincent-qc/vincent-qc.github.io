@@ -1,52 +1,57 @@
 {
   "Work": [
+      {
+      "name": "Jane Street",
+      "description": "Incoming Summer 2027.",
+      "link": "https://www.janestreet.com/"
+    },
     {
       "name": "OpenAI",
-      "description": "Worked on Applied Foundation as a Member of Technical Staff intern",
+      "description": "Worked on scaling data infrastructure as a Member of Technical Staff (Intern) on the Integrity Foundations team.",
       "link": "https://openai.com/"
     },
     {
       "name": "Mercor",
-      "description": "Built reinforcement learning environments and evaluations",
+      "description": "Developed reinforcement learning environments and evaluations for modern LLM training.",
       "link": "https://mercor.com/"
     },
     {
       "name": "Context",
-      "description": "Software engineering intern",
+      "description": "Worked on design and frontend engineering for an agentic office suite.",
       "link": "https://context.ai/"
     },
     {
       "name": "EduBeyond",
-      "description": "Started EduBeyond at 16 and built an AI-powered learning management system",
+      "description": "Started EduBeyond at 16, an AI Learning Management System, and scaled to several companies and schools.",
       "link": "https://futurity.work"
     }
   ],
   "Research": [
     {
       "name": "Gymfight Tactics",
-      "description": "An experimental Teamfight Tactics Set 19 environment for reinforcement learning",
+      "description": "An experimental Teamfight Tactics Set 19 environment for reinforcement learning.",
       "link": "https://github.com/vincent-qc/gymfight-tactics"
     },
     {
       "name": "AF-MPC",
-      "description": "Developed Adaptive Frontier MPC to help agents explore unfamiliar states when rewards are sparse",
+      "description": "A novel exploration-exploitation algorithm for RL agents in sparse reward environments.",
       "link": "https://github.com/vincent-qc/703-project"
     }
   ],
   "Fun": [
     {
       "name": "Blockout",
-      "description": "Open source lockout mod for Minecraft",
+      "description": "Open source lockout mod for Minecraft.",
       "link": "https://github.com/vincent-qc/blockout"
     },
     {
       "name": "BTDExp",
-      "description": "Early computer use agent that read the screen and played Bloons TD Battles 2 to earn tower XP",
+      "description": "Early computer use agent that independently plays Bloons TD Battles 2 to earn tower XP.",
       "link": "https://github.com/vincent-qc/btdexp"
     },
     {
       "name": "vsHacks",
-      "description": "Co-founded Vancouver's largest high school hackathon",
+      "description": "Co-founded Vancouver's largest high school hackathon.",
       "link": "https://vshacks.github.io/"
     }
   ]

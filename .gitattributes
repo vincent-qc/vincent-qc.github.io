@@ -1,0 +1,3 @@
+# Preserve the bundled renderers and third-party notices as shipped in the wheel.
+environments/little_rl_worlds/assets/*/*.js -text -whitespace linguist-generated
+environments/little_rl_worlds/assets/NOTICE.txt -text -whitespace

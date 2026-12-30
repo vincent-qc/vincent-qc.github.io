@@ -1,4 +1,0 @@
-interface:
-  display_name: "Little Worlds Art Direction"
-  short_description: "Build low-poly islands in the ski and SF style"
-  default_prompt: "Use $little-worlds-art-direction to design or review this island for the Little Worlds style, including carved shorelines, terrain, and landmark detail."
