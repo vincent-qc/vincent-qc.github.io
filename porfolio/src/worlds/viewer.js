@@ -15,7 +15,7 @@ const loaders = {
   ski: () => import('./ski.js'),
 }
 
-export function mount(canvas) {
+export function mount(canvas, revealAt) {
   const worlds = new Map()
   const pending = new Map()
   const compile = new Set()
@@ -103,6 +103,23 @@ export function mount(canvas) {
     }
   }
 
+  // Use the text entrance to assemble one island at a time. Warm the full
+  // render path on a separate frame without advancing the simulation or intro.
+  function prewarm(name, start) {
+    if (pending.has(name)) {
+      prepare(name, start + 6)
+    } else if (compile.size) {
+      const selected = worlds.get(name)
+      const world = compile.has(selected) ? selected : compile.values().next().value
+      compile.delete(world)
+      introduce(0)
+      world.update(0, 0)
+      daylight.render(world, camera)
+    } else if (pending.size) {
+      prepare(pending.keys().next().value, start + 6)
+    }
+  }
+
   function draw(now) {
     frame = requestAnimationFrame(draw)
     const start = performance.now()
@@ -113,17 +130,25 @@ export function mount(canvas) {
     // Stagger background transfers. The requested tab always bypasses the queue.
     request(name)
     const presented = active && active === worlds.get(name)
-    if (presented && !loading && requested.size < names.length) {
+    const waiting = !active && !reducedMotion.matches && now < revealAt
+    if ((waiting || presented) && !loading && requested.size < names.length) {
       request(names.find(other => !requested.has(other)))
     }
+    if (waiting) {
+      // Leave a little room for the final setup step and the first visible paint.
+      if (start + 100 < revealAt) prewarm(name, start)
+      return
+    }
     if (pending.has(name)) prepare(name)
-    const dt = active ? delta : 0
+    const first = !active
+    const dt = first ? 0 : delta
     active = worlds.get(name) ?? active
     if (!active) return
     const spinning = !controls
     introduce(dt)
     active.time += dt
     active.update(dt, active.time)
+    if (first) canvas.dataset.revealed = ''
     daylight.render(active, camera)
 
     // Reserve the intro and interaction frames entirely for the visible world.
@@ -164,6 +189,7 @@ export function mount(canvas) {
     document.removeEventListener('visibilitychange', resize)
     controls?.dispose()
     delete canvas.dataset.interactive
+    delete canvas.dataset.revealed
     for (const world of [...worlds.values(), ...pending.values()]) {
       world.dispose?.()
       world.scene.traverse(object => {

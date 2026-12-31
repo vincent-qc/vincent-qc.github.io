@@ -2,11 +2,11 @@
 
 | Project | Run locally | Production build |
 | --- | --- | --- |
-| [GitHub Pages site](old/) | `cd old && pnpm install --frozen-lockfile && pnpm dev` | `pnpm build` in `old/` |
 | [Portfolio with interactive islands](porfolio/) | `cd porfolio && bun install --frozen-lockfile && bun run dev` | `bun run build` in `porfolio/` |
+| [Previous portfolio](old/) | `cd old && pnpm install --frozen-lockfile && pnpm dev` | `pnpm build` in `old/` |
 | [Little RL Worlds](environments/) | `python -m pip install -e ./environments` | `python -m build environments` with [build](https://build.pypa.io/) installed |
 
-[GitHub Pages](.github/workflows/main.yml) uses Node 22 and pnpm 10. It publishes `old/dist/` to [www.vincentqi.dev](https://www.vincentqi.dev/).
+[GitHub Pages](.github/workflows/main.yml) uses Node 22 and Bun 1.3.9. It publishes `porfolio/dist/` to [www.vincentqi.dev](https://www.vincentqi.dev/) on pushes to `main`.
 
 The island site uses its own dependencies and shares the hall and glass color with `old/src/scenes/`. It loads the three simulations and the dragon from `environments/`. Keep the sibling directories together. Vite generates the Campus routes, island cache worker and static pages for `/work`, `/writings` and each [Markdown article](porfolio/writings/).
 

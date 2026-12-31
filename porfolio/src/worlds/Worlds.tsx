@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { islandDelay } from "../styles/motion";
 
 // Register while the text animates. The worker only handles versioned 3D files.
 async function registerCache() {
@@ -36,6 +37,8 @@ export default function Worlds({ section }: { section: keyof typeof islands }) {
   const [world, title] = islands[section];
 
   useEffect(() => {
+    // Start the clock with the text, before loading the viewer or its assets.
+    const revealAt = performance.now() + islandDelay * 1000;
     const element = canvas.current!;
     let cancelled = false;
     let dispose: (() => void) | undefined;
@@ -48,7 +51,7 @@ export default function Worlds({ section }: { section: keyof typeof islands }) {
       await cacheReady;
       if (cancelled) return;
       import("./viewer.js").then(({ mount }) => {
-        if (!cancelled) dispose = mount(element);
+        if (!cancelled) dispose = mount(element, revealAt);
       }).catch((error) => console.warn("Unable to display the islands", error));
     }
     desktop.addEventListener("change", load);
@@ -67,7 +70,7 @@ export default function Worlds({ section }: { section: keyof typeof islands }) {
         data-world={world}
         role="img"
         aria-label={title + ". Drag to orbit, scroll to zoom, right-drag to pan."}
-        className="block h-full! w-full! data-[interactive]:cursor-grab data-[interactive]:active:cursor-grabbing"
+        className="invisible data-[revealed]:visible block h-full! w-full! data-[interactive]:cursor-grab data-[interactive]:active:cursor-grabbing"
       />
     </div>
   );
