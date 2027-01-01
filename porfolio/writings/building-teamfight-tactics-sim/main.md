@@ -1,6 +1,6 @@
 *Teamfight Tactics, solved exactly 2746 days after launch.*
 
-Vincent Qi · Jan 1, 2027 · [Substack](https://vincentqc.substack.com/p/beyond-the-technical-interview) · [View on GitHub](https://github.com/vincent-qc/gymfight-tactics)
+Vincent Qi · Jan 1, 2027 · [Substack](https://vincentqc.substack.com/p/building-a-tft-simulator-using-stochastic) · [View on GitHub](https://github.com/vincent-qc/gymfight-tactics)
 
 <br>
 
