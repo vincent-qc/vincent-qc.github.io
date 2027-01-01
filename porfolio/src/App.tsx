@@ -3,7 +3,7 @@ import { domAnimation, LazyMotion, useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
 import About from "./components/about/page";
 import Projects from "./components/projects/page";
-import Writings from "./components/writings/page";
+import Writings, { ReadingView } from "./components/writings/page";
 import { entrance } from "./styles/motion";
 import Worlds from "./worlds/Worlds";
 
@@ -73,7 +73,7 @@ export default function App() {
   if (location.pathname.startsWith("/writings/") && location.pathname !== "/writings/") {
     return (
       <main className="portfolio min-h-screen" data-font={font}>
-        <Writings path={location.pathname} />
+        <ReadingView />
       </main>
     );
   }

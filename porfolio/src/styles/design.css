@@ -140,7 +140,7 @@
   }
 
   /* Standalone Markdown articles. */
-  .article-column { @apply mx-auto max-w-3xl px-6 py-10 lg:py-16; }
+  .article-column { @apply mx-auto max-w-4xl px-6 py-10 lg:py-16; }
   .writing {
     @apply wrap-anywhere;
 
@@ -149,12 +149,23 @@
     & :is(h1, h2):not(:first-child) { font-size: 1.3em; }
     & h3 { font-size: 1.15em; }
     & a { @apply underline underline-offset-3; }
+    & > p:has(> a:only-child > img[src$="-banner.svg"]) {
+      @apply py-6 text-center lg:py-8;
+      & > a { @apply mx-auto block max-w-[40rem]; }
+      & img { @apply mb-2 w-full; }
+    }
     & ul { @apply list-disc; }
     & ol { @apply list-decimal; }
     & :is(ol, ul) { padding-left: 1.4em; }
     & blockquote { @apply border-l-2 border-rule text-muted; padding-left: 1em; }
     & code { @apply bg-code; font-size: 0.88em; }
     & pre { @apply overflow-x-auto bg-code leading-normal; padding: 1em; }
+    & .katex-display {
+      font-size: min(1em, 4.3vw);
+      padding-block: 0.35em;
+      overflow-x: auto;
+    }
+    & .katex-display > .katex { min-width: max-content; }
     & table { @apply block overflow-x-auto; }
     & :is(th, td) { @apply border border-rule; padding: 0.25em 0.6em; }
   }

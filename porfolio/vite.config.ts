@@ -1,9 +1,23 @@
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+
+function readWritingMetadata(file: string) {
+  const { title, date, url } = JSON.parse(readFileSync(file, 'utf8'))
+  if (typeof title !== 'string' || !title.trim()) {
+    throw new Error(`${file} needs a title`)
+  }
+  if (!Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date) {
+    throw new Error(`${file} needs a valid date in YYYY-MM-DD format`)
+  }
+  if (typeof url !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(url)) {
+    throw new Error(`${file} needs a lowercase, hyphenated URL slug`)
+  }
+  return { title, date, url }
+}
 
 export default defineConfig({
   // The simulations and the original hall model live beside the white site.
@@ -17,20 +31,19 @@ export default defineConfig({
       // The list needs only a preview. Individual Markdown bodies stay lazy.
       name: 'writing-preview',
       load: {
-        filter: { id: /\/writings\/[^/]+\.md\?preview(?:&|$)/ },
+        filter: { id: /\/writings\/[^/]+\/main\.md\?preview(?:&|$)/ },
         handler(id) {
-          const markdown = readFileSync(id.split('?')[0], 'utf8').trim()
-          // An optional italic subtitle and a dot-separated byline precede the article.
-          const [intro, byline = ''] = markdown.split(/\r?\n\r?\n/, 2)
+          const file = id.split('?')[0]
+          const metadataFile = join(dirname(file), 'metadata.json')
+          this.addWatchFile(metadataFile)
+          const metadata = readWritingMetadata(metadataFile)
+          const markdown = readFileSync(file, 'utf8').trim()
+          const [intro] = markdown.split(/\r?\n\r?\n/, 1)
           const subtitle = intro.match(/^\*([^*]+)\*$/)?.[1]
-          const published = (subtitle ? byline : intro).split(' · ')
-            .find(part => /^[A-Z][a-z]+ \d{1,2}, \d{4}$/.test(part))
-          const timestamp = published ? Date.parse(published + ' UTC') : NaN
-          const date = Number.isFinite(timestamp) ? new Date(timestamp).toISOString().slice(0, 10) : undefined
           const words = markdown.replace(/\]\([^)]*\)/g, ']').split(/\s+/)
             .filter(word => /[\p{L}\p{N}]/u.test(word))
           const minutes = Math.max(1, Math.ceil(words.length / 225))
-          return `export default ${JSON.stringify({ date, subtitle, minutes })}`
+          return `export default ${JSON.stringify({ ...metadata, subtitle, minutes })}`
         },
       },
     },
@@ -83,10 +96,12 @@ export default defineConfig({
         if (!dir) return
         // Allow direct visits on static hosts without a fallback route.
         const articles = readdirSync('writings')
-          .filter(file => file.endsWith('.md'))
-          .map(file => file.slice(0, -3))
-          .filter(title => title !== '.' && title !== '..')
-          .map(title => join('writings', title))
+          .filter(folder => existsSync(join('writings', folder, 'main.md')))
+          .map(folder => readWritingMetadata(join('writings', folder, 'metadata.json')))
+          // Preserve old title links only when the title is a single path segment.
+          .flatMap(({ url, title }) => [url, title])
+          .filter(slug => slug !== '.' && slug !== '..' && !/[/\\]/.test(slug))
+          .map(slug => join('writings', slug))
         for (const route of ['work', 'writings', ...articles]) {
           const page = join(dir, route)
           mkdirSync(page, { recursive: true })

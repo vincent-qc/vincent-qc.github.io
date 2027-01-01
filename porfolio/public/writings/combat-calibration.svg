@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="1000" height="700" viewBox="0 0 1000 700" role="img" aria-labelledby="title desc">
+  <title id="title">Calibrating combat rules and parameter distributions</title>
+  <desc id="desc">Compare a recorded fight with seeded replays. In this example movement agrees but the targets differ. Trace the first contradiction, test alternative rules or parameters on matched inputs, and check for regressions on other fights. A reviewer adopts a proposal or keeps the previous model.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <path d="M0 0 7 3.5 0 7Z" fill="#424a51"/>
+    </marker>
+    <path id="hex" d="M0 -14 12 -7V7L0 14 -12 7V-7Z"/>
+    <g id="row">
+      <use xlink:href="#hex"/><use xlink:href="#hex" x="26"/><use xlink:href="#hex" x="52"/>
+      <use xlink:href="#hex" x="78"/><use xlink:href="#hex" x="104"/>
+      <use xlink:href="#hex" x="130"/><use xlink:href="#hex" x="156"/>
+    </g>
+    <circle id="unit" r="9" stroke-width="1.3"/>
+    <circle id="current" r="6" fill="#47738b"/>
+    <path id="candidate" d="M0 -7L7 0 0 7 -7 0Z" fill="#b77933"/>
+    <style>
+      text { font-family: Arial, Helvetica, sans-serif; font-size: 16px; fill: #20262b }
+      .head { font-size: 20px; font-weight: 700 }
+      .tick { font-size: 15px; fill: #495158 }
+      .math { font-family: "Times New Roman", "Liberation Serif", serif; font-size: 24px }
+      .var { font-style: italic }
+      .index { font-size: 16px }
+      .label { font-weight: 600 }
+      .unit-id { font-size: 13px; font-weight: 700; text-anchor: middle }
+      .muted { fill: #69727a }
+      .axis { fill: none; stroke: #89919a; stroke-width: 1.2 }
+      .arrow { fill: none; stroke: #424a51; stroke-width: 1.5; marker-end: url(#arrow) }
+      .group { fill: #f7f8f8; stroke: #798189; stroke-width: 1.1 }
+    </style>
+  </defs>
+  <rect width="1000" height="700" fill="white"/>
+
+  <!-- Reconstruct the starting board from the recording. -->
+  <rect class="group" x="33" y="14" width="254" height="218" rx="13"/>
+  <text class="head" x="53" y="45">1  Select a video clip</text>
+  <rect x="53" y="60" width="214" height="152" rx="5" fill="white" stroke="#a6acb0"/>
+  <g fill="#f2f4f5" stroke="#c8cfd2" stroke-width="1">
+    <use xlink:href="#row" x="75" y="85"/><use xlink:href="#row" x="88" y="108"/>
+    <use xlink:href="#row" x="75" y="131"/><use xlink:href="#row" x="88" y="154"/>
+  </g>
+  <g fill="#f3d9d2" stroke="#9e5346">
+    <use xlink:href="#unit" x="101" y="85"/><use xlink:href="#unit" x="218" y="108"/>
+    <use xlink:href="#unit" x="166" y="108"/><use xlink:href="#unit" x="231" y="85"/>
+  </g>
+  <g fill="#cce6ec" stroke="#346e83">
+    <use xlink:href="#unit" x="101" y="131"/><use xlink:href="#unit" x="179" y="131"/>
+    <use xlink:href="#unit" x="114" y="154"/><use xlink:href="#unit" x="218" y="154"/>
+  </g>
+  <text class="unit-id" x="166" y="113">A</text>
+  <text class="unit-id" x="218" y="113">B</text>
+  <path class="arrow" d="M125 146L155 118"/>
+  <path d="M53 178H267" stroke="#c8cfd2"/>
+  <path d="M67 188V202L78 195Z" fill="#343b40"/>
+  <path d="M91 195H250" stroke="#cad1d5" stroke-width="3"/>
+  <path d="M91 195H136" stroke="#346e83" stroke-width="3"/>
+  <circle cx="136" cy="195" r="5" fill="#346e83"/>
+  <path class="arrow" d="M287 125H322"/>
+
+  <!-- Highlight the earliest disagreement, before errors can propagate. -->
+  <text class="head" x="338" y="45">2  Find the first contradiction</text>
+  <rect x="653" y="61" width="94" height="163" rx="5" fill="#fbeaca"/>
+  <path d="M338 94H968M338 128H968" stroke="#b9c1c8"/>
+  <text class="label" x="338" y="117">Video</text>
+  <text x="338" y="151">Replay 1</text><text x="338" y="182">Replay 2</text><text x="338" y="213">Replay 3</text>
+  <g text-anchor="middle">
+    <text class="label" x="490" y="84">Start hex</text><text class="label" x="595" y="84">Next hex</text><text class="label" x="700" y="84">Target</text><text class="label" x="804" y="84">Damage</text><text class="label" x="918" y="84">Survivors</text>
+    <text x="490" y="117">C3</text><text x="595" y="117">D3</text><text class="label" x="700" y="117">A</text><text class="muted" x="804" y="117">180</text><text class="muted" x="918" y="117">2</text>
+    <text x="490" y="151">C3</text><text x="595" y="151">D3</text><text class="label" x="700" y="151">B</text><text class="muted" x="804" y="151">120</text><text class="muted" x="918" y="151">1</text>
+    <text x="490" y="182">C3</text><text x="595" y="182">D3</text><text class="label" x="700" y="182">B</text><text class="muted" x="804" y="182">168</text><text class="muted" x="918" y="182">2</text>
+    <text x="490" y="213">C3</text><text x="595" y="213">D3</text><text class="label" x="700" y="213">B</text><text class="muted" x="804" y="213">120</text><text class="muted" x="918" y="213">1</text>
+  </g>
+  <path class="arrow" d="M700 224V239Q700 248 691 248H260Q251 248 251 257V269"/>
+
+  <!-- A single disagreement can have several explanations. -->
+  <rect class="group" x="33" y="271" width="948" height="197" rx="13"/>
+  <text class="head" x="53" y="306">3  Trace the cause</text>
+  <text class="tick" x="53" y="337">First mismatch</text>
+  <text class="tick" x="216" y="337">Possible causes</text>
+  <rect x="45" y="374" width="386" height="27" rx="4" fill="#fbeaca"/>
+  <text x="53" y="363">Position</text><path class="arrow" d="M170 357H197"/><text x="216" y="363">Path choice, collision</text>
+  <text x="53" y="393">Target</text><path class="arrow" d="M170 387H197"/><text x="216" y="393">Range, target priority</text>
+  <text x="53" y="423">Health</text><path class="arrow" d="M170 417H197"/><text x="216" y="423">Damage, shields, healing</text>
+  <text x="53" y="453">Cast time</text><path class="arrow" d="M170 447H197"/><text x="216" y="453">Mana gain, cast lockout</text>
+  <path class="arrow" d="M431 387H485"/>
+
+  <!-- Pair seeds and starting states across both versions. -->
+  <text class="head" x="502" y="306">4  Test both models on identical inputs</text>
+  <g stroke-width="1.4">
+    <rect x="502" y="358" width="121" height="58" rx="6" fill="white" stroke="#a6acb0"/>
+    <rect x="675" y="333" width="143" height="40" rx="6" fill="#d5e5ef" stroke="#47738b"/>
+    <rect x="675" y="401" width="143" height="40" rx="6" fill="#fbeaca" stroke="#a36729"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="562" y="382">Board</text><text x="562" y="403">+ seed</text>
+    <text x="746" y="359">Current model</text><text x="746" y="427">Candidate</text>
+  </g>
+  <path class="arrow" d="M623 387H647V353H672"/>
+  <path class="arrow" d="M647 387V421H672"/>
+  <path class="arrow" d="M818 353H855"/><path class="arrow" d="M818 421H855"/>
+  <use xlink:href="#current" x="874" y="353"/><text x="890" y="359">Loss</text>
+  <use xlink:href="#candidate" x="874" y="421"/><text x="890" y="427">Loss</text>
+  <path class="arrow" d="M747 468V479Q747 488 738 488H260Q251 488 251 497V512"/>
+
+  <!-- Paired losses on a separate, illustrative set of fights. -->
+  <text class="head" x="53" y="541">5  Check for regressions on other fights</text>
+  <path d="M139 567H435M139 598H435M139 629H435" stroke="#d6dce0"/>
+  <path d="M215 567H368M268 598H311M183 629H249" stroke="#86949d" stroke-width="2"/>
+  <text x="53" y="573">Fight A</text>
+  <use xlink:href="#current" x="368" y="567"/><use xlink:href="#candidate" x="215" y="567"/>
+  <text x="53" y="604">Fight B</text>
+  <use xlink:href="#current" x="268" y="598"/><use xlink:href="#candidate" x="311" y="598"/>
+  <text x="53" y="635">Fight C</text>
+  <use xlink:href="#current" x="249" y="629"/><use xlink:href="#candidate" x="183" y="629"/>
+  <text class="tick" x="139" y="654">Lower loss</text>
+  <text class="tick" text-anchor="end" x="435" y="654">Higher loss</text>
+  <path class="arrow" d="M443 598H487"/>
+
+  <!-- r contains fixed rules and values, q the distribution of sampled parameters. -->
+  <text class="head" x="502" y="541">6  Update the model after review</text>
+  <text x="502" y="571"><tspan class="var">r</tspan> = rules and constants</text>
+  <text x="705" y="571"><tspan class="var">q</tspan> = parameter distribution</text>
+  <text class="math" x="502" y="623">(<tspan class="var">r</tspan><tspan class="index" dy="6">t+1</tspan><tspan dy="-6">, </tspan><tspan class="var">q</tspan><tspan class="index" dy="6">t+1</tspan><tspan dy="-6">) =</tspan></text>
+  <path d="M654 586Q643 586 643 597V606Q643 616 634 616Q643 616 643 626V635Q643 646 654 646"
+        stroke="#20262b" stroke-width="1.8" fill="none"/>
+  <text class="math" x="667" y="607">(<tspan class="var">r</tspan>′, <tspan class="var">q</tspan>′)</text>
+  <text class="math" x="667" y="641">(<tspan class="var">r</tspan><tspan class="index" dy="6">t</tspan><tspan dy="-6">, </tspan><tspan class="var">q</tspan><tspan class="index" dy="6">t</tspan><tspan dy="-6">)</tspan></text>
+  <text x="770" y="605">if approved</text>
+  <text x="770" y="639">otherwise</text>
+  <path class="arrow" d="M747 657V669Q747 678 738 678H20Q11 678 11 669V134Q11 125 20 125H31"/>
+  <rect x="285" y="664" width="206" height="28" fill="white"/>
+  <text x="388" y="684" text-anchor="middle">Repeat with a new fight</text>
+</svg>
