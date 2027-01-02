@@ -1,12 +1,13 @@
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
-function readWritingMetadata(file: string) {
-  const { title, date, url } = JSON.parse(readFileSync(file, 'utf8'))
+function readWriting(source: string) {
+  const file = join(source, 'metadata.json')
+  const { title, date, url, thumbnail, author = 'Vincent Qi' } = JSON.parse(readFileSync(file, 'utf8'))
   if (typeof title !== 'string' || !title.trim()) {
     throw new Error(`${file} needs a title`)
   }
@@ -16,7 +17,21 @@ function readWritingMetadata(file: string) {
   if (typeof url !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(url)) {
     throw new Error(`${file} needs a lowercase, hyphenated URL slug`)
   }
-  return { title, date, url }
+  if (thumbnail != null && typeof thumbnail !== 'string') {
+    throw new Error(`${file} needs a file path for thumbnail`)
+  }
+  if (typeof author !== 'string' || !author.trim()) {
+    throw new Error(`${file} needs a name for author`)
+  }
+
+  // The writings list and link previews use the same reading time.
+  const markdown = readFileSync(join(source, 'main.md'), 'utf8').trim()
+  const [intro] = markdown.split(/\r?\n\r?\n/, 1)
+  const subtitle = intro.match(/^\*([^*]+)\*$/)?.[1]
+  const words = markdown.replace(/\]\([^)]*\)/g, ']').split(/\s+/)
+    .filter(word => /[\p{L}\p{N}]/u.test(word))
+  const minutes = Math.max(1, Math.ceil(words.length / 225))
+  return { title, date, url, subtitle, minutes, author: author.trim(), thumbnail: thumbnail?.trim() }
 }
 
 export default defineConfig({
@@ -33,17 +48,10 @@ export default defineConfig({
       load: {
         filter: { id: /\/writings\/[^/]+\/main\.md\?preview(?:&|$)/ },
         handler(id) {
-          const file = id.split('?')[0]
-          const metadataFile = join(dirname(file), 'metadata.json')
-          this.addWatchFile(metadataFile)
-          const metadata = readWritingMetadata(metadataFile)
-          const markdown = readFileSync(file, 'utf8').trim()
-          const [intro] = markdown.split(/\r?\n\r?\n/, 1)
-          const subtitle = intro.match(/^\*([^*]+)\*$/)?.[1]
-          const words = markdown.replace(/\]\([^)]*\)/g, ']').split(/\s+/)
-            .filter(word => /[\p{L}\p{N}]/u.test(word))
-          const minutes = Math.max(1, Math.ceil(words.length / 225))
-          return `export default ${JSON.stringify({ ...metadata, subtitle, minutes })}`
+          const source = dirname(id.split('?')[0])
+          this.addWatchFile(join(source, 'metadata.json'))
+          const { title, date, url, subtitle, minutes } = readWriting(source)
+          return `export default ${JSON.stringify({ title, date, url, subtitle, minutes })}`
         },
       },
     },
@@ -92,20 +100,35 @@ export default defineConfig({
     {
       name: 'static-section-pages',
       apply: 'build',
-      writeBundle({ dir }) {
+      async writeBundle({ dir }) {
         if (!dir) return
         // Allow direct visits on static hosts without a fallback route.
-        const articles = readdirSync('writings')
-          .filter(folder => existsSync(join('writings', folder, 'main.md')))
-          .map(folder => readWritingMetadata(join('writings', folder, 'metadata.json')))
-          // Preserve old title links only when the title is a single path segment.
-          .flatMap(({ url, title }) => [url, title])
-          .filter(slug => slug !== '.' && slug !== '..' && !/[/\\]/.test(slug))
-          .map(slug => join('writings', slug))
-        for (const route of ['work', 'writings', ...articles]) {
+        const template = readFileSync(join(dir, 'index.html'), 'utf8')
+        const writePage = (route: string, html = template) => {
           const page = join(dir, route)
           mkdirSync(page, { recursive: true })
-          copyFileSync(join(dir, 'index.html'), join(page, 'index.html'))
+          writeFileSync(join(page, 'index.html'), html)
+          return page
+        }
+        writePage('work')
+        writePage('writings')
+
+        // Link preview crawlers read this HTML without running React.
+        const { renderWritingCard, writingHead } = await import('./scripts/writing-cards')
+        for (const folder of readdirSync('writings')) {
+          const source = join('writings', folder)
+          if (!existsSync(join(source, 'main.md'))) continue
+          const writing = readWriting(source)
+          const { title, url } = writing
+          const html = template.replace(/<title>.*?<\/title>/, () => writingHead(title, url))
+          const page = writePage(join('writings', url), html)
+          const card = await renderWritingCard(source, writing)
+          writeFileSync(join(page, 'preview.png'), card)
+
+          // Preserve old title links only when the title is a single path segment.
+          if (title !== url && title !== '.' && title !== '..' && !/[/\\]/.test(title)) {
+            writePage(join('writings', title), html)
+          }
         }
       },
     },
